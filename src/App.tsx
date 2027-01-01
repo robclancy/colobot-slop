@@ -510,7 +510,7 @@ export const App: React.FC = () => {
     (snapshot.missionComplete || snapshot.missionFailed);
 
   return (
-    <div className="app-root">
+    <div className="app-shell">
       <TopBar
         scenarios={SCENARIOS}
         scenarioId={scenarioId}
@@ -533,10 +533,10 @@ export const App: React.FC = () => {
         onTogglePaths={() => setShowPaths((v) => !v)}
       />
 
-      <main className="main-split">
+      <main className="workspace-split">
         {/* Left Pane: 3D Planetary Viewport + HUD Overlays + Manual Override */}
         <div className="viewport-pane">
-          <div className="viewport-canvas-wrap">
+          <div className="viewport-stage">
             <Viewport3D
               engine={engine}
               selectedEntityId={selectedEntityId}
