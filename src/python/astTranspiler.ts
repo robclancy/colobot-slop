@@ -1,19 +1,21 @@
 /**
- * Python AST transpiler executed inside Pyodide.
+ * Python AST transpiler & Bot Standard Library executed inside Pyodide.
  *
- * Transforms standard synchronous-looking Python bot scripts into cooperative
- * async coroutines so that:
- * - Blocking bot commands (`goto`, `move`, `grab`, `wait`, etc.) await simulation promises.
- * - User `def` functions (excluding dunder methods and generators) become `async def`.
- * - Function calls in async contexts are wrapped in `await __maybe_await__(...)`.
- * - Every statement in top-level, loop, and function bodies injects `await __tick__(lineno)`
- *   to track active line numbers live, prevent infinite loops from freezing the UI,
- *   and support immediate pause/resume and cancellation.
+ * Features:
+ * - First-class Python Enums for all game concepts (Resources, Buildings, Bots,
+ *   Enemies, Obstacles, Category, Direction, Entities) with cross-enum equality
+ *   so scripts never compare or pass raw magic strings.
+ * - Rich Python docstrings on every Enum, class, and Bot API function plus a
+ *   built-in `help(obj)` helper that prints formatted docs to the bot console.
+ * - Cooperative AST-to-async transpilation so blocking commands (`goto`, `grab`,
+ *   `wait`, etc.) and `while True:` loops never freeze the browser UI, while
+ *   preserving exact line numbers for live active-line highlighting.
  */
 
 export const AST_TRANSPILER_PYTHON = `
 import ast
 import asyncio
+from enum import Enum
 import inspect
 import json
 import math
@@ -21,12 +23,255 @@ import random
 import traceback
 
 
+class GameEnum(Enum):
+    """Base Enum for all AresCode domain types.
+
+    Supports cross-enum equality (e.g. 'Resources.TitaniumOre == Entities.TitaniumOre')
+    while disallowing accidental comparisons against raw strings.
+    """
+
+    def __eq__(self, other):
+        if isinstance(other, GameEnum):
+            return self.value == other.value
+        return NotImplemented
+
+    def __hash__(self):
+        return hash(self.value)
+
+    def __repr__(self):
+        return f"{self.__class__.__name__}.{self.name}"
+
+    def __str__(self):
+        return f"{self.__class__.__name__}.{self.name}"
+
+
+class Resources(GameEnum):
+    """Collectible raw and refined resources found or crafted on the planet.
+
+    Members:
+        TitaniumOre: Raw ore mined from surface deposits; smelt at a Converter.
+        TitaniumCube: Refined titanium block produced by a Converter; used to build structures and bots.
+        EnergyCrystal: Glowing green crystal; deliver to BaseHub/PowerStation to forge a PowerCell.
+        PowerCell: Portable battery canister that restores bot energy when recharged nearby.
+    """
+
+    TitaniumOre = "TitaniumOre"
+    TitaniumCube = "TitaniumCube"
+    EnergyCrystal = "EnergyCrystal"
+    PowerCell = "PowerCell"
+
+
+class Buildings(GameEnum):
+    """Constructible and starter colony structures.
+
+    Members:
+        BaseHub: Central colony lander. Protect it from alien waves.
+        Converter: Smelts TitaniumOre into TitaniumCube (takes 2.8s).
+        PowerStation: Recharges nearby bots to full battery via recharge().
+        BotFactory: Fabricates new specialized bots from TitaniumCube via produce().
+        DefenseTower: Automated perimeter laser turret that targets nearby aliens.
+    """
+
+    BaseHub = "BaseHub"
+    Converter = "Converter"
+    PowerStation = "PowerStation"
+    BotFactory = "BotFactory"
+    DefenseTower = "DefenseTower"
+
+
+class Bots(GameEnum):
+    """Autonomous robot chassis types you can program and fabricate.
+
+    Members:
+        WheeledGrabber: Ground rover with articulated cargo claw for hauling resources.
+        ScoutDrone: High-speed hovering recon drone that flies over obstacles.
+        WingedGrabber: Flying cargo hauler capable of lifting resources over terrain.
+        Builder: Heavy engineering rover specialized in constructing colony buildings.
+        Shooter: Armored combat rover equipped with a rotating laser turret.
+    """
+
+    WheeledGrabber = "WheeledGrabber"
+    ScoutDrone = "ScoutDrone"
+    WingedGrabber = "WingedGrabber"
+    Builder = "Builder"
+    Shooter = "Shooter"
+
+
+class Enemies(GameEnum):
+    """Hostile alien insect species.
+
+    Members:
+        Any: Wildcard matching any hostile alien entity in radar() calls.
+        AlienAnt: Ground-crawling alien insect that attacks bots and structures.
+        AlienWasp: Flying alien insectoid that swoops over terrain obstacles.
+    """
+
+    Any = "Enemy"
+    AlienAnt = "AlienAnt"
+    AlienWasp = "AlienWasp"
+
+
+class Obstacles(GameEnum):
+    """Impassable ground terrain features (flyers pass over them)."""
+
+    Rock = "Rock"
+    Crater = "Crater"
+
+
+class Category(GameEnum):
+    """High-level entity categories usable with radar() or entity.category checks."""
+
+    Bot = "Bot"
+    Building = "Building"
+    Resource = "Resource"
+    Enemy = "Enemy"
+    Obstacle = "Obstacle"
+
+
+class Direction(GameEnum):
+    """Cardinal compass headings in degrees (0 = East, 90 = North).
+
+    Top-level aliases 'North', 'South', 'East', 'West' are also provided.
+    """
+
+    East = 0.0
+    North = 90.0
+    West = 180.0
+    South = 270.0
+
+
+East = Direction.East
+North = Direction.North
+West = Direction.West
+South = Direction.South
+
+
+class Entities(GameEnum):
+    """Unified enum containing every radar-scannable entity and category filter.
+
+    Each member compares equal to its focused enum counterpart, e.g.
+    'Entities.TitaniumOre == Resources.TitaniumOre' is 'True'.
+    """
+
+    # Resources
+    TitaniumOre = "TitaniumOre"
+    TitaniumCube = "TitaniumCube"
+    EnergyCrystal = "EnergyCrystal"
+    PowerCell = "PowerCell"
+
+    # Buildings
+    BaseHub = "BaseHub"
+    Converter = "Converter"
+    PowerStation = "PowerStation"
+    BotFactory = "BotFactory"
+    DefenseTower = "DefenseTower"
+
+    # Bots
+    WheeledGrabber = "WheeledGrabber"
+    ScoutDrone = "ScoutDrone"
+    WingedGrabber = "WingedGrabber"
+    Builder = "Builder"
+    Shooter = "Shooter"
+
+    # Enemies
+    AlienAnt = "AlienAnt"
+    AlienWasp = "AlienWasp"
+
+    # Obstacles
+    Rock = "Rock"
+    Crater = "Crater"
+
+    # Category wildcards
+    Enemy = "Enemy"
+    Resource = "Resource"
+    Building = "Building"
+    Bot = "Bot"
+
+
+_RESOURCE_MAP = {m.value: m for m in Resources}
+_BUILDING_MAP = {m.value: m for m in Buildings}
+_BOT_MAP = {m.value: m for m in Bots}
+_ENEMY_MAP = {m.value: m for m in Enemies if m is not Enemies.Any}
+_OBSTACLE_MAP = {m.value: m for m in Obstacles}
+
+_ENTITY_TYPE_MAP = {
+    **_RESOURCE_MAP,
+    **_BUILDING_MAP,
+    **_BOT_MAP,
+    **_ENEMY_MAP,
+    **_OBSTACLE_MAP,
+}
+
+
+def _to_entity_enum(raw_type: str):
+    return _ENTITY_TYPE_MAP.get(raw_type, Entities.Resource)
+
+
+def _to_category_enum(raw_type: str) -> Category:
+    if raw_type in _RESOURCE_MAP:
+        return Category.Resource
+    if raw_type in _BUILDING_MAP:
+        return Category.Building
+    if raw_type in _BOT_MAP:
+        return Category.Bot
+    if raw_type in _ENEMY_MAP:
+        return Category.Enemy
+    return Category.Obstacle
+
+
+def _require_enum(value, expected_cls, fn_name: str, example: str) -> str:
+    if isinstance(value, expected_cls):
+        return str(value.value)
+    if isinstance(value, Entities) and value.value in {m.value for m in expected_cls}:
+        return str(value.value)
+    if isinstance(value, str):
+        raise TypeError(
+            f"{fn_name}() does not accept raw strings like {value!r}. "
+            f"Use an Enum instead, e.g. {fn_name}({example})."
+        )
+    raise TypeError(
+        f"{fn_name}() expected {expected_cls.__name__} enum (e.g. {example}), "
+        f"got {type(value).__name__}: {value!r}."
+    )
+
+
+def _require_radar_target(target) -> str:
+    if isinstance(target, (Resources, Buildings, Bots, Enemies, Obstacles, Category, Entities)):
+        return str(target.value)
+    if isinstance(target, str):
+        raise TypeError(
+            f"radar() does not accept raw strings like {target!r}. "
+            f"Use an Enum instead, e.g. radar(Resources.TitaniumOre), "
+            f"radar(Buildings.Converter), or radar(Enemies.Any)."
+        )
+    raise TypeError(
+        f"radar() expected an Entity Enum (Resources, Buildings, Bots, Enemies, Category, or Entities), "
+        f"got {type(target).__name__}: {target!r}."
+    )
+
+
 class BotEntity:
-    """Lightweight Python representation of a radar-detected entity."""
+    """Typed radar reading representing a detected entity in the world.
+
+    Attributes:
+        id (str): Unique entity identifier.
+        type (Resources | Buildings | Bots | Enemies | Obstacles): Typed Enum member.
+        category (Category): High-level category Enum (e.g. Category.Resource, Category.Enemy).
+        name (str): Display name (e.g. 'Converter-1').
+        x (float): East/West world coordinate in meters.
+        y (float): North/South world coordinate in meters.
+        z (float): Altitude above ground in meters.
+        energy (float): Current battery/energy level.
+        max_energy (float): Maximum battery capacity.
+        hp (float): Current structural integrity.
+        max_hp (float): Maximum structural integrity.
+        distance (float): Distance from the scanning bot in meters.
+    """
 
     __slots__ = (
         "id",
         "type",
+        "category",
         "name",
         "x",
         "y",
@@ -39,8 +284,10 @@ class BotEntity:
     )
 
     def __init__(self, data):
+        raw_type = str(data.get("type", ""))
         self.id = str(data.get("id", ""))
-        self.type = str(data.get("type", ""))
+        self.type = _to_entity_enum(raw_type)
+        self.category = _to_category_enum(raw_type)
         self.name = str(data.get("name", ""))
         self.x = float(data.get("x", 0.0))
         self.y = float(data.get("y", 0.0))
@@ -51,10 +298,15 @@ class BotEntity:
         self.max_hp = float(data.get("max_hp", 0.0))
         self.distance = float(data.get("distance", 0.0))
 
+    @property
+    def pos(self):
+        """Return (x, y) ground coordinates as a 2-tuple."""
+        return (self.x, self.y)
+
     def __repr__(self):
         return (
-            f"<{self.type} id={self.id!r} "
-            f"pos=({self.x:.1f}, {self.y:.1f}) dist={self.distance:.1f}>"
+            f"BotEntity(type={self.type!r}, id={self.id!r}, "
+            f"pos=({self.x:.1f}, {self.y:.1f}), dist={self.distance:.1f}m)"
         )
 
 
@@ -190,7 +442,6 @@ class _BotAstTransformer(ast.NodeTransformer):
 
     def visit_FunctionDef(self, node: ast.FunctionDef):
         prev_async = self.in_async
-        # Visit defaults/annotations/decorators in enclosing sync-safe mode
         self.in_async = False
         node.args = self.visit(node.args)
         node.decorator_list = [self.visit(d) for d in node.decorator_list]
@@ -236,7 +487,6 @@ class _BotAstTransformer(ast.NodeTransformer):
         node.bases = [self.visit(b) for b in node.bases]
         node.keywords = [self.visit(k) for k in node.keywords]
         node.decorator_list = [self.visit(d) for d in node.decorator_list]
-        # Class body itself cannot contain await expressions
         self.in_async = False
         node.body = self._transform_block(node.body, inject_ticks=False) or [ast.Pass()]
         self.in_async = prev_async
@@ -316,7 +566,6 @@ class _BotAstTransformer(ast.NodeTransformer):
 
     def visit_Await(self, node: ast.Await):
         visited = self.visit(node.value)
-        # Avoid double-awaiting if visit_Call already wrapped this in await __maybe_await__(...)
         if (
             isinstance(visited, ast.Await)
             and isinstance(visited.value, ast.Call)
@@ -434,7 +683,7 @@ def _extract_target(target):
         tid = str(id_val) if id_val is not None else None
         return (float(target.x), float(target.y), z, tid)
     raise TypeError(
-        f"Invalid target {target!r}. Expected a radar object, (x, y) tuple, or dict with x/y."
+        f"Invalid target {target!r}. Expected a BotEntity from radar(), an (x, y) tuple, or a dict."
     )
 
 
@@ -451,55 +700,180 @@ def _make_bot_namespace(bridge):
             raise asyncio.CancelledError()
         return bool(res.get("ok", False))
 
-    def radar(target_type, max_dist=100):
-        raw = bridge.radar(str(target_type), float(max_dist))
+    def _bot_info() -> dict:
+        raw = bridge.get_bot_info()
+        return json.loads(raw) if raw else {}
+
+    def radar(target, max_dist: float = 100.0):
+        """Scan for the nearest entity matching a typed Enum target.
+
+        Args:
+            target: An Enum from Resources, Buildings, Bots, Enemies, Category, or Entities
+                (e.g. 'Resources.TitaniumOre', 'Buildings.Converter', 'Enemies.Any').
+            max_dist: Maximum scan radius in meters (default 100.0).
+
+        Returns:
+            BotEntity | None: Nearest matching entity with typed '.type' and '.category',
+            or 'None' if none are within range.
+        """
+        raw_type = _require_radar_target(target)
+        raw = bridge.radar(raw_type, float(max_dist))
         if not raw:
             return None
         return BotEntity(json.loads(raw))
 
-    def radar_all(target_type, max_dist=100):
-        raw = bridge.radar_all(str(target_type), float(max_dist))
+    def radar_all(target, max_dist: float = 100.0):
+        """Return a list of all entities matching a typed Enum target, nearest first.
+
+        Args:
+            target: An Enum from Resources, Buildings, Bots, Enemies, Category, or Entities.
+            max_dist: Maximum scan radius in meters (default 100.0).
+
+        Returns:
+            list[BotEntity]: All matching entities sorted by distance ascending.
+        """
+        raw_type = _require_radar_target(target)
+        raw = bridge.radar_all(raw_type, float(max_dist))
         if not raw:
             return []
         items = json.loads(raw)
         return [BotEntity(item) for item in items]
 
-    async def goto(target):
+    async def goto(target) -> bool:
+        """Pathfind around terrain obstacles and travel to 'target'.
+
+        Ground bots use A* pathfinding; flying bots fly directly over obstacles.
+
+        Args:
+            target: A 'BotEntity' returned by 'radar()', or an '(x, y)' coordinate tuple.
+
+        Returns:
+            bool: 'True' if the destination was reached, 'False' if blocked or out of energy.
+        """
         x, y, z, tid = _extract_target(target)
         return await _run_action(bridge.goto(x, y, z, tid))
 
-    async def move(distance):
+    async def move(distance: float) -> bool:
+        """Drive or fly forward (positive) or backward (negative) along current heading.
+
+        Args:
+            distance: Distance in meters.
+
+        Returns:
+            bool: 'True' on completion, 'False' if blocked or out of energy.
+        """
         return await _run_action(bridge.move(float(distance)))
 
-    async def turn(angle):
+    async def turn(angle: float) -> bool:
+        """Rotate in place by a relative angle in degrees.
+
+        Args:
+            angle: Degrees to turn (positive = counter-clockwise / left, negative = right).
+
+        Returns:
+            bool: 'True' when rotation finishes.
+        """
         return await _run_action(bridge.turn(float(angle)))
 
-    async def grab():
+    async def turn_to(direction) -> bool:
+        """Rotate to face a 'Direction' enum ('North', 'South', 'East', 'West') or heading angle.
+
+        Args:
+            direction: A 'Direction' enum member (e.g. 'Direction.North' or 'North')
+                or absolute heading in degrees.
+
+        Returns:
+            bool: 'True' when aligned.
+        """
+        target_deg = float(direction.value) if isinstance(direction, Direction) else float(direction)
+        info = _bot_info()
+        current_deg = math.degrees(float(info.get("angle", 0.0)))
+        delta = (target_deg - current_deg + 180.0) % 360.0 - 180.0
+        return await _run_action(bridge.turn(delta))
+
+    async def grab() -> bool:
+        """Pick up the nearest resource within 3.5m into the bot's cargo claw.
+
+        Returns:
+            bool: 'True' if an item was picked up, 'False' if cargo is full or nothing is in reach.
+        """
         return await _run_action(bridge.grab())
 
-    async def drop():
+    async def drop() -> bool:
+        """Place carried cargo in front of the bot (or load it into a nearby Converter/BaseHub).
+
+        Returns:
+            bool: 'True' if cargo was dropped or loaded, 'False' if cargo slot is empty.
+        """
         return await _run_action(bridge.drop())
 
-    async def recharge():
+    async def recharge() -> bool:
+        """Recharge the bot battery to 100% when within 4.8m of a PowerStation or PowerCell.
+
+        Returns:
+            bool: 'True' when fully recharged, 'False' if no power source is nearby.
+        """
         return await _run_action(bridge.recharge())
 
-    async def build(building_type):
-        return await _run_action(bridge.build(str(building_type)))
+    async def build(building: Buildings) -> bool:
+        """Construct a colony building 2.8m in front of the bot using carried or nearby resources.
 
-    async def produce(bot_type):
-        return await _run_action(bridge.produce(str(bot_type)))
+        Args:
+            building: A 'Buildings' enum member (e.g. 'Buildings.DefenseTower',
+                'Buildings.Converter', 'Buildings.PowerStation', 'Buildings.BotFactory').
 
-    async def aim(target):
+        Returns:
+            bool: 'True' if construction succeeded.
+        """
+        raw_type = _require_enum(building, Buildings, "build", "Buildings.DefenseTower")
+        return await _run_action(bridge.build(raw_type))
+
+    async def produce(bot: Bots) -> bool:
+        """Order a nearby BotFactory (within 6m) to fabricate a new bot from a TitaniumCube.
+
+        Args:
+            bot: A 'Bots' enum member (e.g. 'Bots.Shooter', 'Bots.WheeledGrabber',
+                'Bots.WingedGrabber', 'Bots.ScoutDrone', 'Bots.Builder').
+
+        Returns:
+            bool: 'True' if the new bot was fabricated.
+        """
+        raw_type = _require_enum(bot, Bots, "produce", "Bots.Shooter")
+        return await _run_action(bridge.produce(raw_type))
+
+    async def aim(target) -> bool:
+        """Aim the bot's turret/chassis directly at 'target'.
+
+        Args:
+            target: A 'BotEntity' from 'radar()' or an '(x, y)' coordinate tuple.
+
+        Returns:
+            bool: 'True' when aimed.
+        """
         x, y, z, tid = _extract_target(target)
         return await _run_action(bridge.aim(x, y, z, tid))
 
-    async def fire():
+    async def fire() -> bool:
+        """Fire the Shooter laser cannon along the current aim direction (range 18m, cost 6 energy).
+
+        Returns:
+            bool: 'True' if a shot was fired.
+        """
         return await _run_action(bridge.fire())
 
-    async def wait(seconds):
+    async def wait(seconds: float) -> bool:
+        """Pause execution for 'seconds' of simulation time (scales with 1x/2x/5x speed).
+
+        Args:
+            seconds: Duration in simulation seconds.
+
+        Returns:
+            bool: 'True' after waiting.
+        """
         return await _run_action(bridge.wait(float(seconds)))
 
     def log(*args, sep=" "):
+        """Write a message to this bot's live telemetry console (also aliased as 'print')."""
         msg = sep.join(str(a) for a in args)
         bridge.log(msg)
 
@@ -508,44 +882,145 @@ def _make_bot_namespace(bridge):
         bridge.log(msg)
 
     def get_pos():
+        """Return this bot's current '(x, y, z)' world position as a 3-tuple of floats."""
         raw = bridge.get_pos()
         if not raw:
             return (0.0, 0.0, 0.0)
         vals = json.loads(raw)
         return (float(vals[0]), float(vals[1]), float(vals[2]))
 
-    def get_energy():
+    def get_energy() -> float:
+        """Return this bot's current battery energy (0.0 to max_energy)."""
         return float(bridge.get_energy())
 
+    def get_max_energy() -> float:
+        """Return this bot's maximum battery capacity."""
+        return float(_bot_info().get("max_energy", 100.0))
+
+    def get_hp() -> float:
+        """Return this bot's current structural integrity (HP)."""
+        return float(_bot_info().get("hp", 100.0))
+
+    def get_heading() -> float:
+        """Return this bot's current heading in degrees (0 = East, 90 = North)."""
+        rad = float(_bot_info().get("angle", 0.0))
+        return math.degrees(rad) % 360.0
+
+    def get_bot_type() -> Bots:
+        """Return this bot's chassis type as a 'Bots' Enum (e.g. 'Bots.WheeledGrabber')."""
+        raw_type = str(_bot_info().get("type", "WheeledGrabber"))
+        return _BOT_MAP.get(raw_type, Bots.WheeledGrabber)
+
     def get_cargo():
+        """Return the carried resource as a 'Resources' Enum (e.g. 'Resources.TitaniumOre'), or 'None'."""
         val = bridge.get_cargo()
-        return str(val) if val is not None else None
+        if val is None:
+            return None
+        return _RESOURCE_MAP.get(str(val), None)
+
+    def has_cargo(resource=None) -> bool:
+        """Check whether the bot is carrying cargo (optionally matching a specific 'Resources' Enum).
+
+        Args:
+            resource: Optional 'Resources' Enum member (e.g. 'Resources.TitaniumOre').
+                If omitted, returns 'True' when carrying any item.
+        """
+        current = get_cargo()
+        if resource is None:
+            return current is not None
+        expected = _require_enum(resource, Resources, "has_cargo", "Resources.TitaniumOre")
+        return current is not None and current.value == expected
+
+    def is_cargo_empty() -> bool:
+        """Return 'True' if the bot's cargo claw is empty."""
+        return get_cargo() is None
+
+    def distance_to(target) -> float:
+        """Compute Euclidean ground distance in meters from this bot to 'target'."""
+        tx, ty, _, _ = _extract_target(target)
+        bx, by, _ = get_pos()
+        return math.hypot(tx - bx, ty - by)
+
+    def bot_help(obj=None):
+        """Print formatted documentation for any Bot API function, Enum, or class to the console."""
+        if obj is None:
+            bridge.log(
+                "AresCode Python API — call help(obj) on any function or Enum:\\n"
+                "  Enums: Resources, Buildings, Bots, Enemies, Category, Direction, Entities\\n"
+                "  Sensors: radar, radar_all, distance_to\\n"
+                "  Movement: goto, move, turn, turn_to\\n"
+                "  Actions: grab, drop, recharge, build, produce, aim, fire, wait\\n"
+                "  State: get_pos, get_energy, get_max_energy, get_hp, get_heading, get_bot_type, get_cargo, has_cargo, is_cargo_empty"
+            )
+            return
+        if isinstance(obj, type) and issubclass(obj, Enum):
+            members = ", ".join(f"{obj.__name__}.{m.name}" for m in obj)
+            doc = inspect.getdoc(obj) or ""
+            bridge.log(f"Enum {obj.__name__}\\n{doc}\\nMembers: {members}")
+            return
+        sig = ""
+        try:
+            sig = str(inspect.signature(obj))
+        except (TypeError, ValueError):
+            sig = ""
+        name = getattr(obj, "__name__", repr(obj))
+        doc = inspect.getdoc(obj) or "No documentation available."
+        bridge.log(f"{name}{sig}\\n{doc}")
 
     return {
         "__builtins__": __builtins__,
         "__maybe_await__": __maybe_await__,
         "__tick__": __tick__,
+        # Core Enums & Types
+        "GameEnum": GameEnum,
+        "Resources": Resources,
+        "Buildings": Buildings,
+        "Bots": Bots,
+        "Enemies": Enemies,
+        "Obstacles": Obstacles,
+        "Category": Category,
+        "Direction": Direction,
+        "Entities": Entities,
+        "North": North,
+        "South": South,
+        "East": East,
+        "West": West,
         "BotEntity": BotEntity,
+        # Standard math/random helpers
         "math": math,
         "random": random,
+        # Sensors
         "radar": radar,
         "radar_all": radar_all,
+        "distance_to": distance_to,
+        # Movement
         "goto": goto,
         "move": move,
         "turn": turn,
+        "turn_to": turn_to,
+        # Manipulation & Construction
         "grab": grab,
         "drop": drop,
         "recharge": recharge,
         "build": build,
         "produce": produce,
+        # Combat
         "aim": aim,
         "fire": fire,
+        # Utility & State
         "wait": wait,
         "log": log,
         "print": _bot_print,
+        "help": bot_help,
         "get_pos": get_pos,
         "get_energy": get_energy,
+        "get_max_energy": get_max_energy,
+        "get_hp": get_hp,
+        "get_heading": get_heading,
+        "get_bot_type": get_bot_type,
         "get_cargo": get_cargo,
+        "has_cargo": has_cargo,
+        "is_cargo_empty": is_cargo_empty,
     }
 
 

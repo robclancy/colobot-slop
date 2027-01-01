@@ -58,6 +58,7 @@ interface BotBridge {
   get_pos: () => string;
   get_energy: () => number;
   get_cargo: () => string | null;
+  get_bot_info: () => string;
 }
 
 type PyRunBotScriptFn = PyProxy &
@@ -432,6 +433,22 @@ export class BotScriptManager {
       get_cargo: (): string | null => {
         const state = this.engine.getBotState(botId);
         return state?.cargo ?? null;
+      },
+
+      get_bot_info: (): string => {
+        const state = this.engine.getBotState(botId);
+        if (!state) return JSON.stringify({});
+        return JSON.stringify({
+          id: state.id,
+          type: state.type,
+          name: state.name,
+          hp: state.hp,
+          max_hp: state.maxHp,
+          energy: state.energy,
+          max_energy: state.maxEnergy,
+          angle: state.angle,
+          cargo: state.cargo ?? null,
+        });
       },
     };
   }

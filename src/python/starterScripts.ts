@@ -1,30 +1,70 @@
 /**
- * Scenario-specific starter Python scripts and structured Bot API documentation.
+ * Scenario-specific Enum-based Python starter scripts and structured Bot API / Enum documentation.
  */
 
 import type { BotType, ScenarioId } from '../types/game';
 
+export interface ApiParamDoc {
+  name: string;
+  type: string;
+  default?: string;
+  description: string;
+}
+
 export interface ApiDocEntry {
   name: string;
   signature: string;
-  category: 'Sensors' | 'Movement' | 'Manipulation' | 'Construction' | 'Combat' | 'Utility';
+  returns: string;
+  blocking: boolean;
+  category:
+    | 'Sensors'
+    | 'Movement'
+    | 'Manipulation'
+    | 'Construction'
+    | 'Combat'
+    | 'Bot State'
+    | 'Utility';
+  summary: string;
   description: string;
+  params: ApiParamDoc[];
+  notes?: string;
   example: string;
 }
 
+export interface EnumMemberDoc {
+  name: string;
+  description: string;
+  meta?: string;
+}
+
+export interface EnumDocEntry {
+  name: string;
+  summary: string;
+  description: string;
+  members: EnumMemberDoc[];
+  example: string;
+}
+
+export interface EntityFieldDoc {
+  name: string;
+  type: string;
+  description: string;
+}
+
 const TUTORIAL1_GRABBER = `# Mission 1: First Ore Harvest & Smelt
-# Press Run to harvest Titanium Ore, smelt it, and pick up the refined Cube!
+# All game types use Enums (Resources, Buildings, Bots, Enemies) — never raw strings!
+# Tip: Press Ctrl+Space for autocomplete, or open API Docs for full Enum & function docs.
 
 log("Starting ore harvest mission...")
 
-ore = radar("TitaniumOre")
+ore = radar(Resources.TitaniumOre)
 if ore:
-    log(f"Found TitaniumOre at ({ore.x:.1f}, {ore.y:.1f})")
+    log(f"Found {ore.type} at ({ore.x:.1f}, {ore.y:.1f})")
     goto(ore)
     grab()
-    log("Grabbed TitaniumOre!")
+    log(f"Holding {get_cargo()}")
 
-    conv = radar("Converter")
+    conv = radar(Buildings.Converter)
     if conv:
         log("Delivering ore to Converter...")
         goto(conv)
@@ -32,9 +72,9 @@ if ore:
         log("Smelting in progress...")
         wait(3.5)
 
-        cube = radar("TitaniumCube")
+        cube = radar(Resources.TitaniumCube)
         if cube:
-            log(f"Found refined TitaniumCube at ({cube.x:.1f}, {cube.y:.1f})")
+            log(f"Found refined {cube.type} at ({cube.x:.1f}, {cube.y:.1f})")
             goto(cube)
             grab()
             log("Mission complete: TitaniumCube secured!")
@@ -49,10 +89,12 @@ else:
 const TUTORIAL2_GRABBER = `# Mission 2: Battery Management & Continuous Harvesting
 # Keep energy above 35% by recharging at the PowerStation between runs.
 
+LOW_ENERGY = 35
+
 def check_battery():
-    if get_energy() < 35:
+    if get_energy() < LOW_ENERGY:
         log(f"Battery low ({get_energy():.0f}%). Heading to PowerStation...")
-        station = radar("PowerStation")
+        station = radar(Buildings.PowerStation)
         if station:
             goto(station)
             recharge()
@@ -65,8 +107,8 @@ log("Autonomous harvester online.")
 while True:
     check_battery()
 
-    if get_cargo() == "TitaniumOre":
-        conv = radar("Converter")
+    if get_cargo() == Resources.TitaniumOre:
+        conv = radar(Buildings.Converter)
         if conv:
             goto(conv)
             drop()
@@ -75,9 +117,9 @@ while True:
         else:
             wait(1.0)
     else:
-        ore = radar("TitaniumOre")
+        ore = radar(Resources.TitaniumOre)
         if ore:
-            log(f"Collecting TitaniumOre ({ore.distance:.1f}m away)...")
+            log(f"Collecting {ore.type} ({ore.distance:.1f}m away)...")
             goto(ore)
             grab()
         else:
@@ -90,7 +132,7 @@ const SANDBOX_GRABBER = `# Autonomous Ore Harvester (Sandbox)
 
 def ensure_energy(threshold=30):
     if get_energy() < threshold:
-        station = radar("PowerStation")
+        station = radar(Buildings.PowerStation)
         if station:
             log(f"Low energy ({get_energy():.0f}%), recharging...")
             goto(station)
@@ -101,8 +143,8 @@ log("Harvester loop started.")
 while True:
     ensure_energy(30)
 
-    if get_cargo() == "TitaniumOre":
-        conv = radar("Converter")
+    if has_cargo(Resources.TitaniumOre):
+        conv = radar(Buildings.Converter)
         if conv:
             goto(conv)
             drop()
@@ -111,11 +153,11 @@ while True:
         else:
             wait(1.0)
     else:
-        ore = radar("TitaniumOre", 120)
+        ore = radar(Resources.TitaniumOre, 120)
         if ore:
             goto(ore)
             if grab():
-                log("Picked up TitaniumOre.")
+                log(f"Picked up {get_cargo()}.")
         else:
             log("Scanning for more TitaniumOre...")
             wait(2.0)
@@ -133,7 +175,7 @@ WAYPOINTS = [
 
 def check_power():
     if get_energy() < 30:
-        station = radar("PowerStation")
+        station = radar(Buildings.PowerStation)
         if station:
             log("Scout returning to PowerStation to recharge...")
             goto(station)
@@ -146,15 +188,16 @@ while True:
         check_power()
         goto(wp)
 
-        crystals = radar_all("EnergyCrystal", 35)
+        crystals = radar_all(Resources.EnergyCrystal, 35)
         if crystals:
             c = crystals[0]
-            log(f"Detected {len(crystals)} EnergyCrystal(s); nearest at ({c.x:.1f}, {c.y:.1f})")
+            log(f"Detected {len(crystals)} crystal(s); nearest at ({c.x:.1f}, {c.y:.1f})")
 
-        enemies = radar_all("Enemy", 45)
+        enemies = radar_all(Enemies.Any, 45)
         if enemies:
             e = enemies[0]
-            log(f"ALERT: {len(enemies)} hostile(s)! Nearest {e.type} at ({e.x:.1f}, {e.y:.1f})")
+            threat = "airborne" if e.type == Enemies.AlienWasp else "ground"
+            log(f"ALERT: {len(enemies)} hostile(s)! Nearest {threat} {e.type} at ({e.x:.1f}, {e.y:.1f})")
 
         wait(0.5)
 `;
@@ -164,7 +207,7 @@ const SANDBOX_BUILDER = `# Autonomous Colony Builder (Sandbox)
 
 def check_power():
     if get_energy() < 30:
-        station = radar("PowerStation")
+        station = radar(Buildings.PowerStation)
         if station:
             goto(station)
             recharge()
@@ -174,10 +217,10 @@ log("Builder Bot ready for construction.")
 while True:
     check_power()
 
-    if get_cargo() != "TitaniumCube":
-        cube = radar("TitaniumCube", 120)
+    if not has_cargo(Resources.TitaniumCube):
+        cube = radar(Resources.TitaniumCube, 120)
         if cube:
-            log(f"Fetching TitaniumCube at ({cube.x:.1f}, {cube.y:.1f})...")
+            log(f"Fetching {cube.type} at ({cube.x:.1f}, {cube.y:.1f})...")
             goto(cube)
             grab()
         else:
@@ -185,12 +228,12 @@ while True:
             wait(2.0)
             continue
 
-    hub = radar("BaseHub")
+    hub = radar(Buildings.BaseHub)
     if hub:
         build_pos = (hub.x + 12, hub.y + 8)
         log(f"Moving to build site ({build_pos[0]:.1f}, {build_pos[1]:.1f})...")
         goto(build_pos)
-        if build("DefenseTower"):
+        if build(Buildings.DefenseTower):
             log("DefenseTower constructed!")
             break
         else:
@@ -198,7 +241,7 @@ while True:
             move(4)
             wait(1.0)
     else:
-        build("DefenseTower")
+        build(Buildings.DefenseTower)
         break
 `;
 
@@ -214,7 +257,7 @@ PATROL_POINTS = [
 
 def check_power():
     if get_energy() < 30:
-        station = radar("PowerStation")
+        station = radar(Buildings.PowerStation)
         if station:
             log("Energy low — recharging at PowerStation...")
             goto(station)
@@ -226,11 +269,11 @@ wp_idx = 0
 while True:
     check_power()
 
-    enemy = radar("Enemy", 60)
+    enemy = radar(Enemies.Any, 60)
     if enemy:
         log(f"Engaging {enemy.type} at {enemy.distance:.1f}m!")
-        if enemy.distance > 22:
-            goto((enemy.x, enemy.y))
+        if enemy.distance > 16:
+            goto(enemy)
         aim(enemy)
         fire()
     else:
@@ -268,147 +311,584 @@ export function getStarterScript(
   return SANDBOX_GRABBER;
 }
 
+export const ENTITY_FIELDS: EntityFieldDoc[] = [
+  { name: 'id', type: 'str', description: 'Unique entity identifier (e.g. "converter-1").' },
+  {
+    name: 'type',
+    type: 'Resources | Buildings | Bots | Enemies | Obstacles',
+    description: 'Typed Enum member (compare directly, e.g. e.type == Enemies.AlienWasp).',
+  },
+  {
+    name: 'category',
+    type: 'Category',
+    description: 'High-level Category Enum (e.g. Category.Resource, Category.Enemy).',
+  },
+  { name: 'name', type: 'str', description: 'Human-readable display name.' },
+  { name: 'x', type: 'float', description: 'East (+) / West (-) ground coordinate in meters.' },
+  { name: 'y', type: 'float', description: 'North (+) / South (-) ground coordinate in meters.' },
+  { name: 'z', type: 'float', description: 'Altitude above ground in meters (0 for ground units).' },
+  { name: 'pos', type: 'tuple[float, float]', description: 'Convenience (x, y) coordinate tuple.' },
+  { name: 'energy', type: 'float', description: 'Current battery level (0..max_energy).' },
+  { name: 'max_energy', type: 'float', description: 'Maximum battery capacity.' },
+  { name: 'hp', type: 'float', description: 'Current structural integrity.' },
+  { name: 'max_hp', type: 'float', description: 'Maximum structural integrity.' },
+  { name: 'distance', type: 'float', description: 'Distance from the scanning bot in meters.' },
+];
+
+export const ENUM_DOCS: EnumDocEntry[] = [
+  {
+    name: 'Resources',
+    summary: 'Collectible raw & refined items',
+    description:
+      'Use Resources members with radar(), get_cargo(), and has_cargo(). Never compare cargo against raw strings.',
+    members: [
+      {
+        name: 'TitaniumOre',
+        description: 'Raw ore on the surface. Drop near a Converter to smelt into TitaniumCube.',
+        meta: 'Raw',
+      },
+      {
+        name: 'TitaniumCube',
+        description: 'Refined metal cube. Required to construct buildings and fabricate bots.',
+        meta: 'Refined',
+      },
+      {
+        name: 'EnergyCrystal',
+        description: 'Glowing green crystal. Deliver near BaseHub/PowerStation to forge a PowerCell.',
+        meta: 'Energy',
+      },
+      {
+        name: 'PowerCell',
+        description: 'Portable battery canister. Recharge nearby to restore full bot energy.',
+        meta: 'Battery',
+      },
+    ],
+    example: `ore = radar(Resources.TitaniumOre)\nif get_cargo() == Resources.TitaniumOre:\n    goto(radar(Buildings.Converter))`,
+  },
+  {
+    name: 'Buildings',
+    summary: 'Colony structures & build targets',
+    description:
+      'Pass Buildings members to radar() or build(). Each structure has a distinct role in your colony.',
+    members: [
+      {
+        name: 'BaseHub',
+        description: 'Central colony lander. Keep it defended against alien waves.',
+        meta: 'Starter',
+      },
+      {
+        name: 'Converter',
+        description: 'Smelts TitaniumOre into TitaniumCube in 2.8s.',
+        meta: 'Cost: 1 TitaniumOre',
+      },
+      {
+        name: 'PowerStation',
+        description: 'Recharges nearby bots to 100% battery via recharge().',
+        meta: 'Cost: 1 TitaniumCube',
+      },
+      {
+        name: 'BotFactory',
+        description: 'Fabricates new autonomous bots from TitaniumCube via produce().',
+        meta: 'Cost: 1 TitaniumCube',
+      },
+      {
+        name: 'DefenseTower',
+        description: 'Automated laser turret that engages nearby aliens within 16m.',
+        meta: 'Cost: 1 TitaniumCube',
+      },
+    ],
+    example: `station = radar(Buildings.PowerStation)\nbuild(Buildings.DefenseTower)`,
+  },
+  {
+    name: 'Bots',
+    summary: 'Autonomous robot chassis types',
+    description:
+      'Pass Bots members to produce() at a BotFactory, radar(), or compare against get_bot_type().',
+    members: [
+      {
+        name: 'WheeledGrabber',
+        description: 'Ground rover with cargo claw for hauling resources.',
+        meta: 'Cost: 1 Cube',
+      },
+      {
+        name: 'ScoutDrone',
+        description: 'Fast hovering recon drone that flies directly over obstacles.',
+        meta: 'Cost: 1 Cube · Air',
+      },
+      {
+        name: 'WingedGrabber',
+        description: 'Flying cargo hauler that carries resources over rough terrain.',
+        meta: 'Cost: 1 Cube · Air',
+      },
+      {
+        name: 'Builder',
+        description: 'Engineering rover for constructing colony buildings.',
+        meta: 'Cost: 1 Cube',
+      },
+      {
+        name: 'Shooter',
+        description: 'Combat rover armed with a 18m laser turret (aim + fire).',
+        meta: 'Cost: 1 Cube · Combat',
+      },
+    ],
+    example: `factory = radar(Buildings.BotFactory)\ngoto(factory)\nproduce(Bots.Shooter)`,
+  },
+  {
+    name: 'Enemies',
+    summary: 'Hostile alien insect species',
+    description:
+      'Use Enemies.Any to detect any hostile, or check enemy.type against specific species.',
+    members: [
+      {
+        name: 'Any',
+        description: 'Wildcard matching all hostile alien insects in radar() / radar_all().',
+        meta: 'Wildcard',
+      },
+      {
+        name: 'AlienAnt',
+        description: 'Ground-crawling alien insect that swarms bots and structures.',
+        meta: 'Ground',
+      },
+      {
+        name: 'AlienWasp',
+        description: 'Flying alien insectoid that ignores rocks and craters.',
+        meta: 'Airborne',
+      },
+    ],
+    example: `enemy = radar(Enemies.Any, 60)\nif enemy and enemy.type == Enemies.AlienWasp:\n    log("Airborne wasp incoming!")`,
+  },
+  {
+    name: 'Category',
+    summary: 'High-level entity categories',
+    description:
+      'Matches broad groups in radar() or checks entity.category (e.g. Category.Resource).',
+    members: [
+      { name: 'Bot', description: 'Any friendly autonomous bot.' },
+      { name: 'Building', description: 'Any colony building.' },
+      { name: 'Resource', description: 'Any collectible resource item.' },
+      { name: 'Enemy', description: 'Any hostile alien.' },
+      { name: 'Obstacle', description: 'Rocks and craters.' },
+    ],
+    example: `all_items = radar_all(Category.Resource, 40)`,
+  },
+  {
+    name: 'Direction',
+    summary: 'Compass headings (also North, South, East, West)',
+    description:
+      'Cardinal directions for turn_to(). Top-level aliases North, South, East, West are pre-imported.',
+    members: [
+      { name: 'East', description: '0° (+X axis)', meta: '0°' },
+      { name: 'North', description: '90° (+Y axis)', meta: '90°' },
+      { name: 'West', description: '180° (-X axis)', meta: '180°' },
+      { name: 'South', description: '270° (-Y axis)', meta: '270°' },
+    ],
+    example: `turn_to(North)\nmove(5)`,
+  },
+  {
+    name: 'Entities',
+    summary: 'Unified enum of all scannable entities',
+    description:
+      'Contains every member from Resources, Buildings, Bots, Enemies, and Obstacles. Compares equal across enums (Entities.TitaniumOre == Resources.TitaniumOre).',
+    members: [
+      { name: 'TitaniumOre', description: 'Same value as Resources.TitaniumOre' },
+      { name: 'TitaniumCube', description: 'Same value as Resources.TitaniumCube' },
+      { name: 'EnergyCrystal', description: 'Same value as Resources.EnergyCrystal' },
+      { name: 'PowerCell', description: 'Same value as Resources.PowerCell' },
+      { name: 'Converter', description: 'Same value as Buildings.Converter' },
+      { name: 'PowerStation', description: 'Same value as Buildings.PowerStation' },
+      { name: 'BotFactory', description: 'Same value as Buildings.BotFactory' },
+      { name: 'DefenseTower', description: 'Same value as Buildings.DefenseTower' },
+      { name: 'Enemy', description: 'Wildcard matching all enemies (same as Enemies.Any)' },
+    ],
+    example: `ore = radar(Entities.TitaniumOre)`,
+  },
+];
+
 export const API_DOCS: ApiDocEntry[] = [
   {
     name: 'radar',
-    signature: 'radar(target_type, max_dist=100)',
+    signature: 'radar(target: EntityEnum, max_dist: float = 100.0) -> BotEntity | None',
+    returns: 'BotEntity | None',
+    blocking: false,
     category: 'Sensors',
+    summary: 'Find nearest matching entity',
     description:
-      'Scans for the nearest entity matching target_type (e.g. "TitaniumOre", "TitaniumCube", "Converter", "PowerStation", "Enemy", "AlienAnt"). Returns an entity object with .x, .y, .z, .id, .type, .name, .energy, .hp, .distance, or None.',
-    example: 'ore = radar("TitaniumOre", 80)\nif ore:\n    goto(ore)',
+      'Scans for the nearest entity matching a typed Enum target within max_dist meters. Raw strings are rejected — always pass an Enum member.',
+    params: [
+      {
+        name: 'target',
+        type: 'Resources | Buildings | Bots | Enemies | Category | Entities',
+        description: 'Typed Enum of what to search for.',
+      },
+      {
+        name: 'max_dist',
+        type: 'float',
+        default: '100.0',
+        description: 'Maximum scan radius in meters.',
+      },
+    ],
+    example: `ore = radar(Resources.TitaniumOre, 80)\nif ore:\n    goto(ore)`,
   },
   {
     name: 'radar_all',
-    signature: 'radar_all(target_type, max_dist=100)',
+    signature: 'radar_all(target: EntityEnum, max_dist: float = 100.0) -> list[BotEntity]',
+    returns: 'list[BotEntity]',
+    blocking: false,
     category: 'Sensors',
+    summary: 'Find all matching entities, nearest first',
     description:
-      'Returns a list of all entities matching target_type within max_dist meters, sorted from nearest to farthest.',
-    example: 'enemies = radar_all("Enemy", 50)\nlog(f"Found {len(enemies)} enemies")',
+      'Returns every entity matching the typed Enum target within max_dist meters, sorted from nearest to farthest.',
+    params: [
+      {
+        name: 'target',
+        type: 'Resources | Buildings | Bots | Enemies | Category | Entities',
+        description: 'Typed Enum to match.',
+      },
+      {
+        name: 'max_dist',
+        type: 'float',
+        default: '100.0',
+        description: 'Maximum scan radius in meters.',
+      },
+    ],
+    example: `enemies = radar_all(Enemies.Any, 50)\nlog(f"Detected {len(enemies)} hostiles")`,
+  },
+  {
+    name: 'distance_to',
+    signature: 'distance_to(target: BotEntity | tuple[float, float]) -> float',
+    returns: 'float',
+    blocking: false,
+    category: 'Sensors',
+    summary: 'Measure distance to an entity or coordinate',
+    description: 'Computes the Euclidean ground distance in meters from this bot to target.',
+    params: [
+      {
+        name: 'target',
+        type: 'BotEntity | tuple[float, float]',
+        description: 'Radar entity or (x, y) coordinates.',
+      },
+    ],
+    example: `if distance_to(hub) > 25:\n    goto(hub)`,
   },
   {
     name: 'goto',
-    signature: 'goto(target)',
+    signature: 'goto(target: BotEntity | tuple[float, float]) -> bool',
+    returns: 'bool',
+    blocking: true,
     category: 'Movement',
+    summary: 'Pathfind and travel to target',
     description:
-      'Navigates the bot smoothly around obstacles to target. Accepts a radar entity object, an (x, y) tuple/list, or a {"x": ..., "y": ...} dict. Returns True if reached.',
-    example: 'goto(ore)\ngoto((10, -5))',
+      'Pathfinds around rocks, craters, and buildings (ground bots use A*; flying bots fly directly) until reaching target.',
+    params: [
+      {
+        name: 'target',
+        type: 'BotEntity | tuple[float, float]',
+        description: 'Entity returned by radar() or an (x, y) tuple.',
+      },
+    ],
+    notes: 'Consumes battery energy proportional to distance traveled.',
+    example: `goto(ore)\ngoto((10, -5))`,
   },
   {
     name: 'move',
-    signature: 'move(distance)',
+    signature: 'move(distance: float) -> bool',
+    returns: 'bool',
+    blocking: true,
     category: 'Movement',
+    summary: 'Move forward or backward along current heading',
     description:
-      'Moves the bot forward (positive) or backward (negative) along its current heading by distance meters.',
-    example: 'move(5)\nmove(-2)',
+      'Drives or flies forward (positive distance) or backward (negative distance) in a straight line.',
+    params: [
+      {
+        name: 'distance',
+        type: 'float',
+        description: 'Distance in meters (negative reverses).',
+      },
+    ],
+    example: `move(5)\nmove(-2)`,
   },
   {
     name: 'turn',
-    signature: 'turn(angle)',
+    signature: 'turn(angle: float) -> bool',
+    returns: 'bool',
+    blocking: true,
     category: 'Movement',
+    summary: 'Rotate in place by relative degrees',
+    description: 'Rotates the bot counter-clockwise (positive) or clockwise (negative) by angle degrees.',
+    params: [
+      {
+        name: 'angle',
+        type: 'float',
+        description: 'Relative angle in degrees.',
+      },
+    ],
+    example: `turn(90)\nmove(4)`,
+  },
+  {
+    name: 'turn_to',
+    signature: 'turn_to(direction: Direction | float) -> bool',
+    returns: 'bool',
+    blocking: true,
+    category: 'Movement',
+    summary: 'Face a compass Direction enum or heading',
     description:
-      'Rotates the bot in place by angle degrees (positive = counter-clockwise/left, negative = clockwise/right).',
-    example: 'turn(90)\nmove(4)',
+      'Rotates via the shortest arc to face Direction.North (or North), South, East, West, or an absolute angle in degrees.',
+    params: [
+      {
+        name: 'direction',
+        type: 'Direction | float',
+        description: 'Direction enum member or angle in degrees (0 = East, 90 = North).',
+      },
+    ],
+    example: `turn_to(North)\nmove(6)`,
   },
   {
     name: 'grab',
-    signature: 'grab()',
+    signature: 'grab() -> bool',
+    returns: 'bool',
+    blocking: true,
     category: 'Manipulation',
+    summary: 'Pick up nearest resource within 3.5m',
     description:
-      'Picks up the nearest resource (TitaniumOre, TitaniumCube, EnergyCrystal, PowerCell) within reach into the bot cargo claw. Returns True on success.',
-    example: 'goto(ore)\ngrab()',
+      'Extends the cargo claw and picks up the nearest resource within 3.5m (including refined cubes beside a Converter).',
+    params: [],
+    notes: 'Requires an empty cargo slot.',
+    example: `goto(ore)\nif grab():\n    log(f"Picked up {get_cargo()}")`,
   },
   {
     name: 'drop',
-    signature: 'drop()',
+    signature: 'drop() -> bool',
+    returns: 'bool',
+    blocking: true,
     category: 'Manipulation',
+    summary: 'Drop cargo or load into nearby building',
     description:
-      'Drops currently held cargo in front of the bot (or into a nearby Converter/BotFactory input slot). Returns True on success.',
-    example: 'goto(conv)\ndrop()',
+      'Places carried cargo 1.6m in front of the bot. Dropping TitaniumOre within 4.2m of a Converter automatically starts smelting (2.8s). Dropping EnergyCrystal near BaseHub/PowerStation forges a PowerCell.',
+    params: [],
+    example: `conv = radar(Buildings.Converter)\ngoto(conv)\ndrop()`,
   },
   {
     name: 'recharge',
-    signature: 'recharge()',
+    signature: 'recharge() -> bool',
+    returns: 'bool',
+    blocking: true,
     category: 'Manipulation',
+    summary: 'Recharge battery to 100% at PowerStation',
     description:
-      'Recharges the bot battery to full energy when parked near a PowerStation. Returns True on success.',
-    example: 'station = radar("PowerStation")\ngoto(station)\nrecharge()',
+      'Restores battery energy to 100% over 1.6s when within 4.8m of a PowerStation or ground PowerCell.',
+    params: [],
+    example: `station = radar(Buildings.PowerStation)\ngoto(station)\nrecharge()`,
   },
   {
     name: 'build',
-    signature: 'build(building_type)',
+    signature: 'build(building: Buildings) -> bool',
+    returns: 'bool',
+    blocking: true,
     category: 'Construction',
+    summary: 'Construct a colony building',
     description:
-      'Constructs a building ("Converter", "PowerStation", "BotFactory", "DefenseTower") at the Builder bot location using carried or nearby resources.',
-    example: 'build("DefenseTower")',
+      'Builds a structure 2.8m in front of the bot using carried or nearby (within 5m) required resources.',
+    params: [
+      {
+        name: 'building',
+        type: 'Buildings',
+        description: 'Buildings.Converter, PowerStation, BotFactory, or DefenseTower.',
+      },
+    ],
+    notes: 'Converter costs 1 TitaniumOre; other buildings cost 1 TitaniumCube.',
+    example: `build(Buildings.DefenseTower)`,
   },
   {
     name: 'produce',
-    signature: 'produce(bot_type)',
+    signature: 'produce(bot: Bots) -> bool',
+    returns: 'bool',
+    blocking: true,
     category: 'Construction',
+    summary: 'Fabricate a new bot at a BotFactory',
     description:
-      'Orders a nearby BotFactory to fabricate a new bot ("WheeledGrabber", "ScoutDrone", "WingedGrabber", "Builder", "Shooter").',
-    example: 'produce("Shooter")',
+      'Orders a nearby BotFactory (within 6m) to construct a new bot, consuming 1 carried or nearby TitaniumCube.',
+    params: [
+      {
+        name: 'bot',
+        type: 'Bots',
+        description: 'Bots.WheeledGrabber, ScoutDrone, WingedGrabber, Builder, or Shooter.',
+      },
+    ],
+    example: `factory = radar(Buildings.BotFactory)\ngoto(factory)\nproduce(Bots.Shooter)`,
   },
   {
     name: 'aim',
-    signature: 'aim(target)',
+    signature: 'aim(target: BotEntity | tuple[float, float]) -> bool',
+    returns: 'bool',
+    blocking: true,
     category: 'Combat',
-    description:
-      'Rotates the Shooter bot turret/chassis to face target (entity object, (x, y) tuple, or dict).',
-    example: 'enemy = radar("Enemy")\nif enemy:\n    aim(enemy)\n    fire()',
+    summary: 'Aim weapon turret at target',
+    description: 'Rotates the Shooter turret/chassis to lock onto target.',
+    params: [
+      {
+        name: 'target',
+        type: 'BotEntity | tuple[float, float]',
+        description: 'Hostile BotEntity from radar(Enemies.Any) or (x, y) coordinates.',
+      },
+    ],
+    example: `enemy = radar(Enemies.Any, 30)\nif enemy:\n    aim(enemy)\n    fire()`,
   },
   {
     name: 'fire',
-    signature: 'fire()',
+    signature: 'fire() -> bool',
+    returns: 'bool',
+    blocking: true,
     category: 'Combat',
-    description:
-      'Fires the Shooter laser cannon in the currently aimed direction. Consumes a small amount of energy.',
-    example: 'aim(enemy)\nfire()',
-  },
-  {
-    name: 'wait',
-    signature: 'wait(seconds)',
-    category: 'Utility',
-    description:
-      'Pauses script execution for the specified number of simulation seconds (scales with simulation speed).',
-    example: 'drop()\nwait(3.5)',
-  },
-  {
-    name: 'log',
-    signature: 'log(*args)',
-    category: 'Utility',
-    description:
-      'Writes a message to the bot telemetry console. Also aliased as print(*args).',
-    example: 'log("Energy:", get_energy())',
-  },
-  {
-    name: 'print',
-    signature: 'print(*args)',
-    category: 'Utility',
-    description:
-      'Standard Python print redirected to the bot telemetry console.',
-    example: 'print("Position:", get_pos())',
-  },
-  {
-    name: 'get_pos',
-    signature: 'get_pos()',
-    category: 'Utility',
-    description: 'Returns the bot current (x, y, z) position as a 3-tuple of floats.',
-    example: 'x, y, z = get_pos()\nlog(f"At {x:.1f}, {y:.1f}")',
-  },
-  {
-    name: 'get_energy',
-    signature: 'get_energy()',
-    category: 'Utility',
-    description: 'Returns the bot current battery energy level (0 to 100).',
-    example: 'if get_energy() < 35:\n    log("Need recharge!")',
+    summary: 'Fire laser cannon (18m range, 35 dmg)',
+    description: 'Fires the Shooter laser cannon along the current aim vector.',
+    params: [],
+    notes: 'Range: 18m · Damage: 35 · Energy cost: 6.',
+    example: `aim(enemy)\nfire()`,
   },
   {
     name: 'get_cargo',
-    signature: 'get_cargo()',
-    category: 'Utility',
+    signature: 'get_cargo() -> Resources | None',
+    returns: 'Resources | None',
+    blocking: false,
+    category: 'Bot State',
+    summary: 'Get carried resource as a Resources Enum',
     description:
-      'Returns the resource type string currently carried by the bot (e.g. "TitaniumOre"), or None if empty.',
-    example: 'if get_cargo() == "TitaniumOre":\n    goto(radar("Converter"))',
+      'Returns the currently carried item as a Resources Enum member (e.g. Resources.TitaniumOre), or None if empty.',
+    params: [],
+    example: `if get_cargo() == Resources.TitaniumOre:\n    goto(radar(Buildings.Converter))`,
+  },
+  {
+    name: 'has_cargo',
+    signature: 'has_cargo(resource: Resources | None = None) -> bool',
+    returns: 'bool',
+    blocking: false,
+    category: 'Bot State',
+    summary: 'Check if carrying any or specific resource',
+    description:
+      'Returns True if holding any cargo (when called with no args) or holding the specified Resources Enum member.',
+    params: [
+      {
+        name: 'resource',
+        type: 'Resources | None',
+        default: 'None',
+        description: 'Optional Resources member to check for.',
+      },
+    ],
+    example: `if has_cargo(Resources.TitaniumCube):\n    build(Buildings.DefenseTower)`,
+  },
+  {
+    name: 'is_cargo_empty',
+    signature: 'is_cargo_empty() -> bool',
+    returns: 'bool',
+    blocking: false,
+    category: 'Bot State',
+    summary: 'Check if cargo claw is empty',
+    description: 'Returns True when the bot is not carrying any item.',
+    params: [],
+    example: `if is_cargo_empty():\n    goto(radar(Resources.TitaniumOre))`,
+  },
+  {
+    name: 'get_energy',
+    signature: 'get_energy() -> float',
+    returns: 'float',
+    blocking: false,
+    category: 'Bot State',
+    summary: 'Get current battery energy',
+    description: 'Returns the bot current battery level (0.0 to get_max_energy()).',
+    params: [],
+    example: `if get_energy() < 35:\n    goto(radar(Buildings.PowerStation))\n    recharge()`,
+  },
+  {
+    name: 'get_pos',
+    signature: 'get_pos() -> tuple[float, float, float]',
+    returns: 'tuple[float, float, float]',
+    blocking: false,
+    category: 'Bot State',
+    summary: 'Get current (x, y, z) coordinates',
+    description: 'Returns this bot current world position as (x, y, z).',
+    params: [],
+    example: `x, y, z = get_pos()\nlog(f"Position: ({x:.1f}, {y:.1f})")`,
+  },
+  {
+    name: 'get_bot_type',
+    signature: 'get_bot_type() -> Bots',
+    returns: 'Bots',
+    blocking: false,
+    category: 'Bot State',
+    summary: 'Get this bot chassis as a Bots Enum',
+    description: 'Returns the Bots Enum member for this bot (e.g. Bots.WheeledGrabber).',
+    params: [],
+    example: `if get_bot_type() == Bots.Shooter:\n    log("Armed and ready!")`,
+  },
+  {
+    name: 'get_hp',
+    signature: 'get_hp() -> float',
+    returns: 'float',
+    blocking: false,
+    category: 'Bot State',
+    summary: 'Get current structural integrity (HP)',
+    description: 'Returns this bot remaining health points.',
+    params: [],
+    example: `log(f"HP: {get_hp():.0f}")`,
+  },
+  {
+    name: 'get_heading',
+    signature: 'get_heading() -> float',
+    returns: 'float',
+    blocking: false,
+    category: 'Bot State',
+    summary: 'Get current compass heading in degrees',
+    description: 'Returns current orientation in degrees (0 = East, 90 = North, 180 = West, 270 = South).',
+    params: [],
+    example: `log(f"Heading: {get_heading():.0f}°")`,
+  },
+  {
+    name: 'wait',
+    signature: 'wait(seconds: float) -> bool',
+    returns: 'bool',
+    blocking: true,
+    category: 'Utility',
+    summary: 'Pause for N simulation seconds',
+    description: 'Sleeps for the given number of simulation seconds (automatically scales with 1x/2x/5x speed).',
+    params: [
+      {
+        name: 'seconds',
+        type: 'float',
+        description: 'Duration in simulation seconds.',
+      },
+    ],
+    example: `drop()\nwait(3.5)`,
+  },
+  {
+    name: 'log',
+    signature: 'log(*args, sep: str = " ") -> None',
+    returns: 'None',
+    blocking: false,
+    category: 'Utility',
+    summary: 'Print message to bot console (aliased as print)',
+    description: 'Outputs telemetry to the bot live console. Standard Python print() is also wired here.',
+    params: [
+      { name: '*args', type: 'Any', description: 'Values to format and print.' },
+    ],
+    example: `log("Cargo:", get_cargo(), "Energy:", get_energy())`,
+  },
+  {
+    name: 'help',
+    signature: 'help(obj: Any = None) -> None',
+    returns: 'None',
+    blocking: false,
+    category: 'Utility',
+    summary: 'Print Python docstrings for any API function or Enum',
+    description:
+      'Prints formatted documentation and members for any Enum or function straight to the bot console. Great in the Test Console!',
+    params: [
+      {
+        name: 'obj',
+        type: 'Any',
+        default: 'None',
+        description: 'Function, Enum class (e.g. Resources), or BotEntity.',
+      },
+    ],
+    example: `help(Resources)\nhelp(radar)`,
   },
 ];

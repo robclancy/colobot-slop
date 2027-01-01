@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.7.1",
     "@codemirror/lang-python": "^6.1.6",
     "@codemirror/language": "^6.10.3",

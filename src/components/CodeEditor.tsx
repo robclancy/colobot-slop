@@ -16,6 +16,96 @@ import { python } from '@codemirror/lang-python';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { bracketMatching, indentOnInput, indentUnit } from '@codemirror/language';
+import {
+  autocompletion,
+  completionKeymap,
+  type Completion,
+  type CompletionContext,
+  type CompletionResult,
+} from '@codemirror/autocomplete';
+import { API_DOCS, ENTITY_FIELDS, ENUM_DOCS } from '../python';
+
+const ENUM_MEMBER_COMPLETIONS = new Map<string, Completion[]>(
+  ENUM_DOCS.map((enumDoc) => [
+    enumDoc.name,
+    enumDoc.members.map((m) => ({
+      label: m.name,
+      type: 'enum',
+      detail: m.meta ? `${enumDoc.name} · ${m.meta}` : enumDoc.name,
+      info: m.description,
+    })),
+  ])
+);
+
+const ENTITY_PROP_COMPLETIONS: Completion[] = ENTITY_FIELDS.map((f) => ({
+  label: f.name,
+  type: 'property',
+  detail: f.type,
+  info: f.description,
+}));
+
+const TOP_LEVEL_COMPLETIONS: Completion[] = [
+  ...ENUM_DOCS.map((e) => ({
+    label: e.name,
+    type: 'class',
+    detail: 'Enum',
+    info: `${e.summary} — ${e.description}`,
+    boost: 2,
+  })),
+  ...(['North', 'South', 'East', 'West'] as const).map((dir) => ({
+    label: dir,
+    type: 'constant',
+    detail: `Direction.${dir}`,
+    info: `Compass direction alias for Direction.${dir}.`,
+    boost: 1,
+  })),
+  ...API_DOCS.map((fn) => ({
+    label: fn.name,
+    type: 'function',
+    detail: `-> ${fn.returns}`,
+    info: `${fn.signature}\n\n${fn.description}`,
+    apply: fn.params.length === 0 ? `${fn.name}()` : `${fn.name}(`,
+    boost: 2,
+  })),
+];
+
+function botPythonCompletions(context: CompletionContext): CompletionResult | null {
+  // Dot-completion: e.g. Resources.Tit or ore.dis
+  const dotMatch = context.matchBefore(/([A-Za-z_]\w*)\.(\w*)$/);
+  if (dotMatch) {
+    const dotIdx = dotMatch.text.indexOf('.');
+    const prefixObj = dotMatch.text.slice(0, dotIdx);
+    const from = dotMatch.from + dotIdx + 1;
+
+    const enumOptions = ENUM_MEMBER_COMPLETIONS.get(prefixObj);
+    if (enumOptions) {
+      return {
+        from,
+        options: enumOptions,
+        validFor: /^\w*$/,
+      };
+    }
+
+    // Suggest BotEntity attributes for radar variables (ore., conv., enemy., etc.)
+    return {
+      from,
+      options: ENTITY_PROP_COMPLETIONS,
+      validFor: /^\w*$/,
+    };
+  }
+
+  // Top-level identifier completion (Enums, functions, compass directions)
+  const word = context.matchBefore(/[A-Za-z_]\w*/);
+  if (!word || (word.from === word.to && !context.explicit)) {
+    return null;
+  }
+
+  return {
+    from: word.from,
+    options: TOP_LEVEL_COMPLETIONS,
+    validFor: /^\w*$/,
+  };
+}
 
 const setExecLineEffect = StateEffect.define<number | null>();
 
@@ -126,9 +216,14 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
         indentUnit.of('    '),
         bracketMatching(),
         python(),
+        autocompletion({
+          override: [botPythonCompletions],
+          activateOnTyping: true,
+          icons: true,
+        }),
         oneDark,
         runShortcutKeymap,
-        keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+        keymap.of([...completionKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
         updateListener,
         EditorView.theme({
           '&': { height: '100%' },

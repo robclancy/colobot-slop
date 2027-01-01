@@ -4,7 +4,7 @@
 
 import type { ScenarioId } from '../types/game';
 
-const STORAGE_PREFIX = 'arescode_scripts_v1_';
+const STORAGE_PREFIX = 'arescode_scripts_v2_';
 
 function storageKey(scenarioId: ScenarioId): string {
   return `${STORAGE_PREFIX}${scenarioId}`;

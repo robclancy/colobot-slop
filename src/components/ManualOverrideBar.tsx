@@ -106,7 +106,7 @@ export const ManualOverrideBar: React.FC<ManualOverrideBarProps> = ({
                   className="manual-cmd-input"
                   value={commandInput}
                   onChange={(e) => setCommandInput(e.target.value)}
-                  placeholder='One-line Python command, e.g. goto((6, 2)) or log(radar("TitaniumOre"))'
+                  placeholder="One-line Python command, e.g. log(radar(Resources.TitaniumOre)) or help(Resources)"
                   disabled={!pyodideReady}
                   spellCheck={false}
                 />
