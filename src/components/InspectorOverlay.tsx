@@ -97,7 +97,9 @@ export const InspectorOverlay: React.FC<InspectorOverlayProps> = ({
   onFabricateBot,
   nextScenarioId,
 }) => {
-  const [objectivesOpen, setObjectivesOpen] = useState(true);
+  const [objectivesOpen, setObjectivesOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
 
   const completedCount = objectives.filter((o) => o.completed).length;
 

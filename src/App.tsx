@@ -99,6 +99,7 @@ export const App: React.FC = () => {
   const [showBriefing, setShowBriefing] = useState<boolean>(false);
   const [showCodex, setShowCodex] = useState<boolean>(false);
   const [debriefDismissed, setDebriefDismissed] = useState<boolean>(false);
+  const [mobilePane, setMobilePane] = useState<'battlefield' | 'ide'>('battlefield');
 
   const [snapshot, setSnapshot] = useState<WorldSnapshot>(() => engine.getSnapshot());
   const [scenarioId, setScenarioId] = useState<ScenarioId>(() => engine.getSnapshot().scenarioId);
@@ -568,7 +569,7 @@ export const App: React.FC = () => {
         onTogglePaths={() => setShowPaths((v) => !v)}
       />
 
-      <main className="workspace-split">
+      <main className={`workspace-split mobile-pane-${mobilePane}`}>
         {/* Left Pane: 3D Planetary Viewport + HUD Overlays + Manual Override */}
         <div className="viewport-pane">
           <div className="viewport-stage">
@@ -773,6 +774,37 @@ export const App: React.FC = () => {
           />
         </aside>
       </main>
+
+      <nav className="mobile-bottom-nav" aria-label="Mobile View Switcher">
+        <button
+          type="button"
+          className={`mobile-nav-btn ${mobilePane === 'battlefield' ? 'active' : ''}`}
+          onClick={() => setMobilePane('battlefield')}
+        >
+          <Bot size={14} />
+          <span>Battlefield</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-btn ${mobilePane === 'ide' ? 'active' : ''}`}
+          onClick={() => setMobilePane('ide')}
+        >
+          <Code2 size={14} />
+          <span>Python IDE</span>
+        </button>
+        <button
+          type="button"
+          className="mobile-nav-btn endgame"
+          disabled={bots.length === 0 || !pyodideReady}
+          onClick={() => {
+            handleLoadEndgameSuite();
+            setMobilePane('battlefield');
+          }}
+        >
+          <Zap size={14} />
+          <span>Endgame</span>
+        </button>
+      </nav>
 
       {showTitleScreen && (
         <TitleScreen

@@ -1,12 +1,11 @@
 /**
- * Procedural Canvas2D PBR textures matching the real Savage: The Battle for Newerth
- * (and Savage XR) visual palette from official RTS screenshots:
- * - Warm cream/sandstone plastered masonry (Stronghold, Arsenal, Garrison, Guard Towers)
- * - Ribbed golden-ochre scalloped domes
- * - Royal Legion blue trim & banners
- * - Weathered timber beams & palisade fences
- * - Dark volcanic mine rock for Gold Mines & Redstone Mines
- * - Frontier leather tunics & dark Beast fur + glowing amber blades
+ * Gritty, weathered, bump-mapped Canvas2D PBR textures matching real
+ * Savage: The Battle for Newerth (2003) & Savage XR screenshots:
+ * - Dusty weathered concrete/sandstone with grime & mortar cracks (+ bumpMap)
+ * - Shaggy layered straw-thatch domes (+ bumpMap)
+ * - Patched rust-streaked corrugated/riveted iron plating (+ bumpMap)
+ * - Rough aged timber planks & bark (+ bumpMap)
+ * - Weathered canvas tarps, earthy leather, dark volcanic mine rock, crimson Redstone & Gold
  */
 
 import * as THREE from 'three';
@@ -14,19 +13,23 @@ import * as THREE from 'three';
 export interface SavageMaterialSet {
   sandstone: THREE.MeshStandardMaterial;
   sandstoneDark: THREE.MeshStandardMaterial;
-  domeGold: THREE.MeshStandardMaterial;
-  domeOlive: THREE.MeshStandardMaterial;
+  thatch: THREE.MeshStandardMaterial;
+  thatchDark: THREE.MeshStandardMaterial;
+  corrugatedIron: THREE.MeshStandardMaterial;
+  darkIron: THREE.MeshStandardMaterial;
   legionBlue: THREE.MeshStandardMaterial;
+  canvas: THREE.MeshStandardMaterial;
   timber: THREE.MeshStandardMaterial;
   darkTimber: THREE.MeshStandardMaterial;
-  darkIron: THREE.MeshStandardMaterial;
   bronze: THREE.MeshStandardMaterial;
   darkRock: THREE.MeshStandardMaterial;
   mossyStone: THREE.MeshStandardMaterial;
   leather: THREE.MeshStandardMaterial;
   tunic: THREE.MeshStandardMaterial;
+  cloak: THREE.MeshStandardMaterial;
   skin: THREE.MeshStandardMaterial;
   redstone: THREE.MeshStandardMaterial;
+  redstoneGlowCave: THREE.MeshStandardMaterial;
   gold: THREE.MeshStandardMaterial;
   forgeGlow: THREE.MeshStandardMaterial;
   beastFur: THREE.MeshStandardMaterial;
@@ -35,78 +38,184 @@ export interface SavageMaterialSet {
   yellowEye: THREE.MeshStandardMaterial;
 }
 
-function makeCanvasTexture(
-  size: number,
-  draw: (ctx: CanvasRenderingContext2D, size: number) => void,
-  repeat = 1
-): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
-  draw(ctx, size);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(repeat, repeat);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+function hash2d(x: number, y: number): number {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return n - Math.floor(n);
 }
 
-function createSandstoneTexture(baseHex: string, seamHex: string): THREE.CanvasTexture {
-  return makeCanvasTexture(256, (ctx, s) => {
+function makeTexPair(
+  size: number,
+  draw: (ctx: CanvasRenderingContext2D, bctx: CanvasRenderingContext2D, s: number) => void,
+  repeat = 1
+): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+
+  const b = document.createElement('canvas');
+  b.width = size;
+  b.height = size;
+  const bctx = b.getContext('2d')!;
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, size, size);
+
+  draw(ctx, bctx, size);
+
+  // Subtle gritty pixel grain on both albedo & bump so nothing ever looks like plastic
+  for (let i = 0; i < 2400; i++) {
+    const gx = Math.floor(hash2d(i, 1.3) * size);
+    const gy = Math.floor(hash2d(i, 7.9) * size);
+    const dark = hash2d(i, 3.7) > 0.5;
+    ctx.fillStyle = dark ? 'rgba(18,14,10,0.09)' : 'rgba(240,228,200,0.06)';
+    ctx.fillRect(gx, gy, 2, 2);
+    bctx.fillStyle = dark ? 'rgba(40,40,40,0.22)' : 'rgba(220,220,220,0.18)';
+    bctx.fillRect(gx, gy, 2, 2);
+  }
+
+  const map = new THREE.CanvasTexture(c);
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(repeat, repeat);
+  map.colorSpace = THREE.SRGBColorSpace;
+
+  const bumpMap = new THREE.CanvasTexture(b);
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.repeat.set(repeat, repeat);
+
+  return { map, bumpMap };
+}
+
+function createWeatheredStone(baseHex: string, darkHex: string) {
+  return makeTexPair(256, (ctx, bctx, s) => {
     ctx.fillStyle = baseHex;
     ctx.fillRect(0, 0, s, s);
-    const rows = 6;
+
+    // Rough stone blocks & mortar seams
+    const rows = 7;
     const rh = s / rows;
     for (let r = 0; r < rows; r++) {
-      const offset = (r % 2) * 32;
-      for (let c = -1; c < 5; c++) {
-        const x = c * 64 + offset;
+      const off = (r % 2) * 32;
+      for (let col = -1; col < 5; col++) {
+        const x = col * 64 + off;
         const y = r * rh;
-        const vary = ((r * 19 + c * 31) % 16) - 8;
-        ctx.fillStyle = vary > 0 ? 'rgba(255,248,225,0.09)' : 'rgba(92,70,42,0.08)';
+        const shade = hash2d(col + 10, r + 20);
+        ctx.fillStyle = shade > 0.5 ? 'rgba(255,244,220,0.08)' : 'rgba(45,35,22,0.12)';
         ctx.fillRect(x + 2, y + 2, 60, rh - 4);
-        ctx.strokeStyle = seamHex;
-        ctx.lineWidth = 2;
+
+        ctx.strokeStyle = darkHex;
+        ctx.lineWidth = 2.5;
         ctx.strokeRect(x + 1, y + 1, 62, rh - 2);
+
+        bctx.fillStyle = '#a0a0a0';
+        bctx.fillRect(x + 3, y + 3, 58, rh - 6);
+        bctx.strokeStyle = '#303030';
+        bctx.lineWidth = 3;
+        bctx.strokeRect(x + 1, y + 1, 62, rh - 2);
       }
     }
-    // Subtle weathering streaks near bottom
-    const grad = ctx.createLinearGradient(0, s * 0.6, 0, s);
-    grad.addColorStop(0, 'rgba(72,56,34,0)');
-    grad.addColorStop(1, 'rgba(72,56,34,0.22)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, s * 0.6, s, s * 0.4);
+
+    // Rain weathering streaks & mossy grime at bottom
+    for (let i = 0; i < 24; i++) {
+      const sx = hash2d(i, 9.1) * s;
+      const sw = 4 + hash2d(i, 2.3) * 14;
+      const grad = ctx.createLinearGradient(sx, 0, sx, s);
+      grad.addColorStop(0, 'rgba(38,32,22,0.22)');
+      grad.addColorStop(0.5, 'rgba(38,32,22,0.03)');
+      grad.addColorStop(1, 'rgba(48,54,32,0.28)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(sx, 0, sw, s);
+    }
   });
 }
 
-function createRibbedDomeTexture(baseHex: string, ribHex: string): THREE.CanvasTexture {
-  return makeCanvasTexture(256, (ctx, s) => {
+function createThatch(baseHex: string, darkHex: string) {
+  return makeTexPair(256, (ctx, bctx, s) => {
     ctx.fillStyle = baseHex;
     ctx.fillRect(0, 0, s, s);
-    // Vertical scalloped panels & ribs
-    const ribs = 8;
-    const rw = s / ribs;
-    for (let i = 0; i < ribs; i++) {
-      const x = i * rw;
-      const g = ctx.createLinearGradient(x, 0, x + rw, 0);
-      g.addColorStop(0, ribHex);
-      g.addColorStop(0.2, 'rgba(255,240,180,0.16)');
-      g.addColorStop(0.8, 'rgba(0,0,0,0.05)');
-      g.addColorStop(1, ribHex);
-      ctx.fillStyle = g;
-      ctx.fillRect(x, 0, rw, s);
+
+    // Shaggy vertical layered straw fibers (matches Stronghold & Arsenal roofs in g35.jpg)
+    for (let i = 0; i < 900; i++) {
+      const x = hash2d(i, 1.1) * s;
+      const y = hash2d(i, 4.4) * s;
+      const len = 14 + hash2d(i, 8.2) * 28;
+      const light = hash2d(i, 5.5);
+      ctx.strokeStyle =
+        light > 0.65 ? 'rgba(182,162,110,0.42)' : light > 0.3 ? darkHex : 'rgba(42,34,18,0.48)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (hash2d(i, 6.6) - 0.5) * 4, y + len);
+      ctx.stroke();
+
+      bctx.strokeStyle = light > 0.5 ? '#c8c8c8' : '#3a3a3a';
+      bctx.lineWidth = 1.6;
+      bctx.beginPath();
+      bctx.moveTo(x, y);
+      bctx.lineTo(x, y + len);
+      bctx.stroke();
     }
-    // Horizontal bands
-    ctx.fillStyle = 'rgba(55, 38, 18, 0.35)';
-    ctx.fillRect(0, s * 0.48, s, 4);
-    ctx.fillRect(0, s * 0.88, s, 6);
+
+    // Horizontal thatch bundle tiers
+    for (let t = 1; t <= 4; t++) {
+      const ty = (t / 4.2) * s;
+      ctx.fillStyle = 'rgba(32,24,12,0.34)';
+      ctx.fillRect(0, ty, s, 4);
+      bctx.fillStyle = '#252525';
+      bctx.fillRect(0, ty, s, 5);
+    }
   });
 }
 
-function createTimberTexture(baseHex: string, darkHex: string): THREE.CanvasTexture {
-  return makeCanvasTexture(256, (ctx, s) => {
+function createCorrugatedIron() {
+  return makeTexPair(256, (ctx, bctx, s) => {
+    ctx.fillStyle = '#6c6e69';
+    ctx.fillRect(0, 0, s, s);
+
+    // Patched bolted steel plates with rust drips (matches g35.jpg foreground vaulted roof!)
+    const cells = 2;
+    const cs = s / cells;
+    for (let gx = 0; gx < cells; gx++) {
+      for (let gy = 0; gy < cells; gy++) {
+        const x = gx * cs;
+        const y = gy * cs;
+        ctx.fillStyle = (gx + gy) % 2 === 0 ? 'rgba(255,250,240,0.06)' : 'rgba(20,18,15,0.1)';
+        ctx.fillRect(x + 2, y + 2, cs - 4, cs - 4);
+
+        // Rust & scorch patches
+        ctx.fillStyle = 'rgba(118, 66, 30, 0.34)';
+        ctx.fillRect(x + 12, y + cs - 34, cs - 24, 24);
+        ctx.fillRect(x + 4, y + 6, 22, 18);
+
+        ctx.strokeStyle = 'rgba(20, 18, 16, 0.72)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3);
+
+        bctx.strokeStyle = '#202020';
+        bctx.lineWidth = 4;
+        bctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3);
+
+        // Rivets
+        for (const rx of [x + 12, x + cs - 12]) {
+          for (const ry of [y + 12, y + cs - 12]) {
+            ctx.fillStyle = '#9b9d96';
+            ctx.beginPath();
+            ctx.arc(rx, ry, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            bctx.fillStyle = '#e8e8e8';
+            bctx.beginPath();
+            bctx.arc(rx, ry, 3.2, 0, Math.PI * 2);
+            bctx.fill();
+          }
+        }
+      }
+    }
+  });
+}
+
+function createTimber(baseHex: string, darkHex: string) {
+  return makeTexPair(256, (ctx, bctx, s) => {
     ctx.fillStyle = baseHex;
     ctx.fillRect(0, 0, s, s);
     const planks = 6;
@@ -115,8 +224,19 @@ function createTimberTexture(baseHex: string, darkHex: string): THREE.CanvasText
       const y = i * ph;
       ctx.fillStyle = i % 2 === 0 ? baseHex : darkHex;
       ctx.fillRect(0, y, s, ph - 2);
-      ctx.fillStyle = 'rgba(20, 10, 4, 0.55)';
+      for (let g = 0; g < 8; g++) {
+        ctx.strokeStyle = 'rgba(20, 12, 5, 0.28)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        const gy = y + 3 + ((g * 5 + i * 7) % (ph - 6));
+        ctx.moveTo(0, gy);
+        ctx.lineTo(s, gy + (g % 2 === 0 ? 1 : -1));
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(15, 8, 3, 0.65)';
       ctx.fillRect(0, y + ph - 2, s, 2);
+      bctx.fillStyle = '#282828';
+      bctx.fillRect(0, y + ph - 2, s, 3);
     }
   });
 }
@@ -126,63 +246,115 @@ let cachedMats: SavageMaterialSet | null = null;
 export function getSavageMaterials(): SavageMaterialSet {
   if (cachedMats) return cachedMats;
 
-  const sandstoneTex = createSandstoneTexture('#d8c7a2', 'rgba(110, 90, 62, 0.45)');
-  const sandstoneDarkTex = createSandstoneTexture('#b7a37e', 'rgba(78, 62, 42, 0.55)');
-  const domeGoldTex = createRibbedDomeTexture('#d9aa38', 'rgba(92, 62, 22, 0.55)');
-  const domeOliveTex = createRibbedDomeTexture('#9e8f48', 'rgba(58, 46, 20, 0.6)');
-  const timberTex = createTimberTexture('#805832', '#694524');
-  const darkTimberTex = createTimberTexture('#54381e', '#402914');
+  const stone = createWeatheredStone('#a99b80', 'rgba(62, 52, 36, 0.58)');
+  const stoneDark = createWeatheredStone('#857862', 'rgba(42, 35, 24, 0.65)');
+  const thatch = createThatch('#877750', 'rgba(84, 70, 42, 0.55)');
+  const thatchDark = createThatch('#695c3c', 'rgba(54, 44, 24, 0.62)');
+  const iron = createCorrugatedIron();
+  const timber = createTimber('#654a2e', '#523b24');
+  const darkTimber = createTimber('#45301c', '#362414');
 
   cachedMats = {
-    sandstone: new THREE.MeshStandardMaterial({ map: sandstoneTex, roughness: 0.82, metalness: 0.06 }),
-    sandstoneDark: new THREE.MeshStandardMaterial({ map: sandstoneDarkTex, roughness: 0.86, metalness: 0.08 }),
-    domeGold: new THREE.MeshStandardMaterial({ map: domeGoldTex, roughness: 0.58, metalness: 0.28 }),
-    domeOlive: new THREE.MeshStandardMaterial({ map: domeOliveTex, roughness: 0.64, metalness: 0.22 }),
-    legionBlue: new THREE.MeshStandardMaterial({ color: 0x2558b8, roughness: 0.55, metalness: 0.2 }),
-    timber: new THREE.MeshStandardMaterial({ map: timberTex, roughness: 0.88, metalness: 0.06 }),
-    darkTimber: new THREE.MeshStandardMaterial({ map: darkTimberTex, roughness: 0.9, metalness: 0.05 }),
-    darkIron: new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.5, metalness: 0.72 }),
-    bronze: new THREE.MeshStandardMaterial({ color: 0xc28a3c, roughness: 0.42, metalness: 0.72 }),
-    darkRock: new THREE.MeshStandardMaterial({ color: 0x2d3035, roughness: 0.94, metalness: 0.06, flatShading: true }),
-    mossyStone: new THREE.MeshStandardMaterial({ color: 0x6b6f63, roughness: 0.92, metalness: 0.04, flatShading: true }),
-    leather: new THREE.MeshStandardMaterial({ color: 0x6b3e22, roughness: 0.84, metalness: 0.05 }),
-    tunic: new THREE.MeshStandardMaterial({ color: 0x8c5a32, roughness: 0.86, metalness: 0.04 }),
-    skin: new THREE.MeshStandardMaterial({ color: 0xdca77a, roughness: 0.74, metalness: 0.02 }),
+    sandstone: new THREE.MeshStandardMaterial({
+      map: stone.map,
+      bumpMap: stone.bumpMap,
+      bumpScale: 0.08,
+      roughness: 0.9,
+      metalness: 0.04,
+    }),
+    sandstoneDark: new THREE.MeshStandardMaterial({
+      map: stoneDark.map,
+      bumpMap: stoneDark.bumpMap,
+      bumpScale: 0.1,
+      roughness: 0.92,
+      metalness: 0.05,
+    }),
+    thatch: new THREE.MeshStandardMaterial({
+      map: thatch.map,
+      bumpMap: thatch.bumpMap,
+      bumpScale: 0.14,
+      roughness: 0.95,
+      metalness: 0.02,
+    }),
+    thatchDark: new THREE.MeshStandardMaterial({
+      map: thatchDark.map,
+      bumpMap: thatchDark.bumpMap,
+      bumpScale: 0.14,
+      roughness: 0.96,
+      metalness: 0.02,
+    }),
+    corrugatedIron: new THREE.MeshStandardMaterial({
+      map: iron.map,
+      bumpMap: iron.bumpMap,
+      bumpScale: 0.1,
+      roughness: 0.62,
+      metalness: 0.58,
+    }),
+    darkIron: new THREE.MeshStandardMaterial({ color: 0x35373a, roughness: 0.55, metalness: 0.68 }),
+    legionBlue: new THREE.MeshStandardMaterial({ color: 0x2a4a7f, roughness: 0.78, metalness: 0.08 }),
+    canvas: new THREE.MeshStandardMaterial({ color: 0xb29f7e, roughness: 0.94, metalness: 0.02 }),
+    timber: new THREE.MeshStandardMaterial({
+      map: timber.map,
+      bumpMap: timber.bumpMap,
+      bumpScale: 0.08,
+      roughness: 0.9,
+      metalness: 0.04,
+    }),
+    darkTimber: new THREE.MeshStandardMaterial({
+      map: darkTimber.map,
+      bumpMap: darkTimber.bumpMap,
+      bumpScale: 0.08,
+      roughness: 0.92,
+      metalness: 0.04,
+    }),
+    bronze: new THREE.MeshStandardMaterial({ color: 0x9b713c, roughness: 0.52, metalness: 0.62 }),
+    darkRock: new THREE.MeshStandardMaterial({ color: 0x3a3733, roughness: 0.96, metalness: 0.04, flatShading: true }),
+    mossyStone: new THREE.MeshStandardMaterial({ color: 0x625f52, roughness: 0.95, metalness: 0.03, flatShading: true }),
+    leather: new THREE.MeshStandardMaterial({ color: 0x593720, roughness: 0.86, metalness: 0.04 }),
+    tunic: new THREE.MeshStandardMaterial({ color: 0x734d2c, roughness: 0.88, metalness: 0.03 }),
+    cloak: new THREE.MeshStandardMaterial({ color: 0x3d352a, roughness: 0.92, metalness: 0.02 }),
+    skin: new THREE.MeshStandardMaterial({ color: 0xc9966e, roughness: 0.76, metalness: 0.02 }),
     redstone: new THREE.MeshStandardMaterial({
-      color: 0xff2a3c,
-      emissive: 0xe11d2e,
-      emissiveIntensity: 1.55,
-      roughness: 0.2,
-      metalness: 0.15,
+      color: 0xe6202e,
+      emissive: 0xc81422,
+      emissiveIntensity: 1.35,
+      roughness: 0.25,
+      metalness: 0.12,
       flatShading: true,
     }),
+    redstoneGlowCave: new THREE.MeshStandardMaterial({
+      color: 0x7f1d1d,
+      emissive: 0x991b1b,
+      emissiveIntensity: 0.85,
+      roughness: 0.9,
+    }),
     gold: new THREE.MeshStandardMaterial({
-      color: 0xffcc29,
-      emissive: 0xd98a00,
-      emissiveIntensity: 0.45,
-      roughness: 0.28,
-      metalness: 0.88,
+      color: 0xdfa928,
+      emissive: 0x9a6b08,
+      emissiveIntensity: 0.28,
+      roughness: 0.34,
+      metalness: 0.84,
       flatShading: true,
     }),
     forgeGlow: new THREE.MeshStandardMaterial({
-      color: 0xff8c24,
-      emissive: 0xea580c,
-      emissiveIntensity: 1.5,
-      roughness: 0.3,
+      color: 0xf97316,
+      emissive: 0xd94e0c,
+      emissiveIntensity: 1.3,
+      roughness: 0.35,
     }),
-    beastFur: new THREE.MeshStandardMaterial({ color: 0x42352c, roughness: 0.85, flatShading: true }),
-    predatorFur: new THREE.MeshStandardMaterial({ color: 0x2e221d, roughness: 0.82, flatShading: true }),
+    beastFur: new THREE.MeshStandardMaterial({ color: 0x3e3228, roughness: 0.9, flatShading: true }),
+    predatorFur: new THREE.MeshStandardMaterial({ color: 0x2b211c, roughness: 0.88, flatShading: true }),
     amberBlade: new THREE.MeshStandardMaterial({
-      color: 0xfbbf24,
-      emissive: 0xd97706,
-      emissiveIntensity: 0.95,
-      roughness: 0.25,
-      metalness: 0.6,
+      color: 0xd99b26,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.75,
+      roughness: 0.28,
+      metalness: 0.58,
     }),
     yellowEye: new THREE.MeshStandardMaterial({
       color: 0xfef08a,
       emissive: 0xeab308,
-      emissiveIntensity: 1.8,
+      emissiveIntensity: 1.6,
     }),
   };
 
