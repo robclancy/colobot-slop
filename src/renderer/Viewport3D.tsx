@@ -11,7 +11,6 @@ import type {
 } from '../types/game';
 import { createMartianTerrain } from './terrain';
 import { createCargoMesh, createEntityMesh, disposeObject3D } from './meshFactory';
-import { onKenneyAssetsReady, preloadKenneyAssets } from './assetLoader';
 import { visualStore } from './visualStore';
 
 export interface Viewport3DProps {
@@ -116,9 +115,9 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     // Scene, Atmosphere & Lighting
     // ------------------------------------------------------------------
     const scene = new THREE.Scene();
-    const skyColor = new THREE.Color(0x3a1c15);
+    const skyColor = new THREE.Color(0x6ea6c9);
     scene.background = skyColor;
-    scene.fog = new THREE.FogExp2(0x3a1c15, 0.0072);
+    scene.fog = new THREE.FogExp2(0x88ab9a, 0.0052);
 
     const width = Math.max(container.clientWidth, 1);
     const height = Math.max(container.clientHeight, 1);
@@ -135,7 +134,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.1;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -150,11 +149,11 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     controls.target.set(0, 0, 0);
     controls.update();
 
-    // Warm Martian hemisphere light + directional sun + subtle cool rim light
-    const hemiLight = new THREE.HemisphereLight(0xffd2b3, 0x4d2318, 0.9);
+    // Sunlit Newerth daylight: crisp sky hemisphere + warm golden afternoon sun
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x2f4f24, 1.05);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xffe6cc, 1.85);
+    const sunLight = new THREE.DirectionalLight(0xfff1cc, 2.05);
     sunLight.position.set(38, 56, 28);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = 2048;
@@ -169,7 +168,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     sunLight.shadow.bias = -0.0005;
     scene.add(sunLight);
 
-    const fillLight = new THREE.DirectionalLight(0x7dd3fc, 0.35);
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.45);
     fillLight.position.set(-34, 22, -32);
     scene.add(fillLight);
 
@@ -187,13 +186,13 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     fxRoot.name = 'Effects';
     scene.add(fxRoot);
 
-    // Selection ring (pulsing cyan tactical reticle)
+    // Selection ring (Command gold tactical reticle)
     const selectionGroup = new THREE.Group();
     selectionGroup.visible = false;
     const innerRingMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
+      color: 0xf59e0b,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.9,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -202,9 +201,9 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     selectionGroup.add(innerRing);
 
     const outerRingMat = new THREE.MeshBasicMaterial({
-      color: 0x7dd3fc,
+      color: 0xfde68a,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.4,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -659,21 +658,11 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     };
 
     // ------------------------------------------------------------------
-    // Open-Source CC0 Kenney Asset Preload & Screeps Visual Debug Group
+    // Screeps Visual Debug Group
     // ------------------------------------------------------------------
     const visualOverlayGroup = new THREE.Group();
     visualOverlayGroup.name = 'VisualOverlayGroup';
     scene.add(visualOverlayGroup);
-
-    const unsubKenney = onKenneyAssetsReady(() => {
-      // Upgrade all active meshes to loaded CC0 Kenney models
-      for (const rec of entityMap.values()) {
-        entityRoot.remove(rec.group);
-        disposeObject3D(rec.group);
-      }
-      entityMap.clear();
-    });
-    void preloadKenneyAssets();
 
     // ------------------------------------------------------------------
     // Animation Loop
@@ -832,7 +821,6 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     // Cleanup
     // ------------------------------------------------------------------
     return () => {
-      unsubKenney();
       cancelAnimationFrame(animFrameId);
       disposeObject3D(visualOverlayGroup);
       resizeObserver.disconnect();

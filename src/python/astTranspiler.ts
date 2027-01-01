@@ -46,36 +46,45 @@ class GameEnum(Enum):
 
 
 class Resources(GameEnum):
-    """Collectible raw and refined resources found or crafted on the planet.
+    """Collectible raw and refined resources found or crafted on Newerth.
 
     Members:
-        TitaniumOre: Raw ore mined from surface deposits; smelt at a Converter.
-        TitaniumCube: Refined titanium block produced by a Converter; used to build structures and bots.
-        EnergyCrystal: Glowing green crystal; deliver to BaseHub/PowerStation to forge a PowerCell.
-        PowerCell: Portable battery canister that restores bot energy when recharged nearby.
+        GoldOre (alias TitaniumOre): Raw gold-iron ore; smelt at an Armory Forge.
+        SteelBar (alias TitaniumCube): Forged steel/gold bar; used to build structures and units.
+        Redstone (alias EnergyCrystal): Glowing crimson crystal; deliver to Stronghold/Generator to condense a RedstoneCore.
+        RedstoneCore (alias PowerCell): Pressurized energy core that restores unit steam/energy.
     """
 
+    GoldOre = "TitaniumOre"
     TitaniumOre = "TitaniumOre"
+    SteelBar = "TitaniumCube"
     TitaniumCube = "TitaniumCube"
+    Redstone = "EnergyCrystal"
     EnergyCrystal = "EnergyCrystal"
+    RedstoneCore = "PowerCell"
     PowerCell = "PowerCell"
 
 
 class Buildings(GameEnum):
-    """Constructible and starter colony structures.
+    """Constructible and starter Legion of Man structures.
 
     Members:
-        BaseHub: Central colony lander. Protect it from alien waves.
-        Converter: Smelts TitaniumOre into TitaniumCube (takes 2.8s).
-        PowerStation: Recharges nearby bots to full battery via recharge().
-        BotFactory: Fabricates new specialized bots from TitaniumCube via produce().
-        DefenseTower: Automated perimeter laser turret that targets nearby aliens.
+        Stronghold (alias BaseHub): Central Legion fortress. Protect it from the Beast Horde.
+        Armory (alias Converter): Smelts GoldOre into SteelBar (takes 2.8s).
+        Generator (alias PowerStation): Recharges nearby units via recharge().
+        Workshop (alias BotFactory): Assembles new specialized rigs from SteelBar via produce().
+        GuardTower (alias DefenseTower): Automated ballista turret that engages nearby Beasts.
     """
 
+    Stronghold = "BaseHub"
     BaseHub = "BaseHub"
+    Armory = "Converter"
     Converter = "Converter"
+    Generator = "PowerStation"
     PowerStation = "PowerStation"
+    Workshop = "BotFactory"
     BotFactory = "BotFactory"
+    GuardTower = "DefenseTower"
     DefenseTower = "DefenseTower"
 
 

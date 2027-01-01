@@ -54,17 +54,28 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   const endlessScenario = scenarios.find((s) => s.isEndless);
 
   return (
-    <div className="modal-backdrop title-backdrop">
+    <div className="modal-backdrop title-backdrop newerth-title-bg">
       <div className="title-shell">
         <div className="title-hero">
-          <div className="title-eyebrow">
-            <Cpu size={13} color="#f59e0b" />
-            <span>{GAME_YEAR}</span>
+          <div className="newerth-brand-header">
+            <img
+              src="/assets/newerth/legion-crest.jpg"
+              alt="Legion of Man Emblem"
+              className="newerth-crest-img"
+            />
+            <div>
+              <div className="title-eyebrow" style={{ marginBottom: 4 }}>
+                <Cpu size={13} color="#ef4444" />
+                <span>{GAME_YEAR}</span>
+              </div>
+              <h1 className="title-heading">{GAME_TITLE}</h1>
+              <div className="title-subtitle" style={{ marginBottom: 0 }}>
+                {GAME_SUBTITLE}
+              </div>
+            </div>
           </div>
-          <h1 className="title-heading">{GAME_TITLE}</h1>
-          <div className="title-subtitle">{GAME_SUBTITLE}</div>
 
-          <div className="title-prologue">
+          <div className="title-prologue" style={{ marginTop: 14 }}>
             {PROLOGUE_PARAGRAPHS.map((p, idx) => (
               <p key={idx}>{p}</p>
             ))}

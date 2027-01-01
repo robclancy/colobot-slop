@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { EntityState, ResourceType } from '../types/game';
-import { cloneKenneyModel, type KenneyModelName } from './assetLoader';
 
 /**
  * Deterministic pseudo-random helper for seeded obstacle variation.
@@ -1257,84 +1256,306 @@ export function createCargoMesh(resourceType: ResourceType): THREE.Object3D {
   return mesh;
 }
 
-function tryBuildKenneyMesh(entity: EntityState): THREE.Group | null {
-  const mapping: Partial<
-    Record<
-      EntityState['type'],
-      {
-        model: KenneyModelName;
-        diameter: number;
-        rotY?: number;
-        tintHex?: number;
-        emissiveHex?: number;
-        emissiveIntensity?: number;
-      }
-    >
-  > = {
-    BaseHub: { model: 'stationLarge', diameter: 4.8 },
-    Converter: { model: 'buildingOpen', diameter: 4.0, tintHex: 0x92400e },
-    PowerStation: { model: 'satelliteDishLarge', diameter: 3.9, tintHex: 0x0ea5e9, emissiveHex: 0x0284c7, emissiveIntensity: 0.18 },
-    BotFactory: { model: 'portal', diameter: 4.6, tintHex: 0x3b82f6 },
-    DefenseTower: { model: 'satelliteDish', diameter: 3.0, tintHex: 0xef4444 },
-    WheeledGrabber: { model: 'robot', diameter: 1.9, rotY: Math.PI / 2, tintHex: 0x38bdf8 },
-    Builder: { model: 'robot', diameter: 2.1, rotY: Math.PI / 2, tintHex: 0xf59e0b },
-    Shooter: { model: 'robot', diameter: 2.1, rotY: Math.PI / 2, tintHex: 0x6366f1 },
-    ScoutDrone: { model: 'spaceCraft1', diameter: 2.1, rotY: -Math.PI / 2, tintHex: 0x22d3ee },
-    WingedGrabber: { model: 'spaceCraft4', diameter: 2.3, rotY: -Math.PI / 2, tintHex: 0x10b981 },
-    AlienAnt: { model: 'alien', diameter: 1.9, rotY: Math.PI / 2, tintHex: 0x991b1b, emissiveHex: 0x7f1d1d, emissiveIntensity: 0.25 },
-    AlienWasp: { model: 'alien', diameter: 1.7, rotY: Math.PI / 2, tintHex: 0xdc2626, emissiveHex: 0xef4444, emissiveIntensity: 0.35 },
-    TitaniumOre: { model: 'rocksOre', diameter: 1.45, tintHex: 0x94a3b8 },
-    EnergyCrystal: { model: 'rocksTallOre', diameter: 1.35, tintHex: 0x10b981, emissiveHex: 0x10b981, emissiveIntensity: 0.45 },
-    PowerCell: { model: 'barrel', diameter: 1.05, tintHex: 0x10b981, emissiveHex: 0x22d3ee, emissiveIntensity: 0.3 },
-    Rock: { model: 'rocks', diameter: Math.max(1.8, entity.radius * 2.1), rotY: entity.angle },
-    Crater: { model: 'craterLarge', diameter: Math.max(3.6, entity.radius * 2.2), rotY: entity.angle },
-  };
-
-  const spec = mapping[entity.type];
-  if (!spec) return null;
-
-  const model = cloneKenneyModel(spec.model, spec.diameter, {
-    rotY: spec.rotY,
-    tintHex: spec.tintHex,
-    emissiveHex: spec.emissiveHex,
-    emissiveIntensity: spec.emissiveIntensity,
+function buildSavageMesh(entity: EntityState): THREE.Group | null {
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.55, metalness: 0.65, flatShading: true });
+  const darkIronMat = new THREE.MeshStandardMaterial({ color: 0x2b313a, roughness: 0.65, metalness: 0.7, flatShading: true });
+  const timberMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.88, flatShading: true });
+  const canvasMat = new THREE.MeshStandardMaterial({ color: 0xb89f74, roughness: 0.9, flatShading: true });
+  const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xb47b39, roughness: 0.45, metalness: 0.7, flatShading: true });
+  const redstoneMat = new THREE.MeshStandardMaterial({
+    color: 0xef4444,
+    emissive: 0xdc2626,
+    emissiveIntensity: 1.35,
+    roughness: 0.25,
+    flatShading: true,
   });
-  if (!model) return null;
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xf59e0b,
+    emissive: 0xb45309,
+    emissiveIntensity: 0.35,
+    roughness: 0.35,
+    metalness: 0.8,
+    flatShading: true,
+  });
 
   const group = new THREE.Group();
-  group.add(model);
 
-  // Add lightweight functional mounts so held cargo & battery status remain visible on CC0 bots
-  if (entity.category === 'bot') {
-    const cargoArm = new THREE.Group();
-    cargoArm.name = 'cargoArm';
-    cargoArm.position.set(0.95, 0.7, 0);
-    const cargoMount = new THREE.Group();
-    cargoMount.name = 'cargoMount';
-    cargoArm.add(cargoMount);
-    group.add(cargoArm);
+  switch (entity.type) {
+    case 'BaseHub': {
+      // Legion Stronghold: riveted steel bastion + timber command loft + smoking chimneys + Redstone core
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.75, 1.5, 8), ironMat);
+      base.position.y = 0.75;
+      group.add(base);
 
-    const batteryMat = new THREE.MeshStandardMaterial({
-      color: 0x10b981,
-      emissive: 0x10b981,
-      emissiveIntensity: 0.9,
-      roughness: 0.3,
-    });
-    const batteryGlow = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.45, 0.55), batteryMat);
-    batteryGlow.name = 'batteryGlow';
-    batteryGlow.position.set(-0.75, 0.95, 0);
-    group.add(batteryGlow);
+      const timberLoft = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, 2.4), timberMat);
+      timberLoft.position.y = 2.2;
+      group.add(timberLoft);
+
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.15, 4), darkIronMat);
+      roof.position.y = 3.55;
+      roof.rotation.y = Math.PI / 4;
+      group.add(roof);
+
+      for (const sx of [-1.25, 1.25]) {
+        const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 2.8, 7), darkIronMat);
+        stack.position.set(sx, 2.4, -0.85);
+        group.add(stack);
+      }
+
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.14, 1.1), canvasMat);
+      awning.position.set(0, 1.75, 1.65);
+      awning.rotation.x = 0.28;
+      group.add(awning);
+
+      const hubBeacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), redstoneMat.clone());
+      hubBeacon.name = 'hubBeacon';
+      hubBeacon.position.y = 4.35;
+      group.add(hubBeacon);
+      return group;
+    }
+
+    case 'Converter': {
+      // Legion Armory / Forge: timber-and-iron smithy with glowing furnace hearth
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.8, 2.8), timberMat);
+      hall.position.y = 0.9;
+      group.add(hall);
+
+      const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 2.5, 1.2, 4), darkIronMat);
+      roof.position.y = 2.35;
+      roof.rotation.y = Math.PI / 4;
+      group.add(roof);
+
+      const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 2.4, 7), ironMat);
+      chimney.position.set(-1.1, 2.2, -0.8);
+      group.add(chimney);
+
+      const furnaceCore = new THREE.Mesh(
+        new THREE.BoxGeometry(1.3, 0.95, 0.6),
+        new THREE.MeshStandardMaterial({
+          color: 0xf97316,
+          emissive: 0xea580c,
+          emissiveIntensity: 0.9,
+          roughness: 0.3,
+        })
+      );
+      furnaceCore.name = 'furnaceCore';
+      furnaceCore.position.set(0, 0.65, 1.25);
+      group.add(furnaceCore);
+      return group;
+    }
+
+    case 'PowerStation': {
+      // Steam Generator / Redstone Condenser: bronze boiler + rotating iron flywheel
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.1, 0.35, 8), darkIronMat);
+      pad.position.y = 0.175;
+      group.add(pad);
+
+      const boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 2.1, 10), bronzeMat);
+      boiler.position.y = 1.3;
+      group.add(boiler);
+
+      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.11, 6, 16), ironMat);
+      ring1.name = 'energyRing1';
+      ring1.position.y = 2.2;
+      group.add(ring1);
+
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), redstoneMat.clone());
+      core.name = 'powerCore';
+      core.position.y = 2.75;
+      group.add(core);
+      return group;
+    }
+
+    case 'BotFactory': {
+      // Siege Workshop: timber gantry + iron roof + glowing assembly deck
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.35, 4.0), darkIronMat);
+      deck.position.y = 0.175;
+      group.add(deck);
+
+      const floor = new THREE.Mesh(
+        new THREE.BoxGeometry(3.1, 0.1, 2.9),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0xb45309, emissiveIntensity: 0.45 })
+      );
+      floor.name = 'assemblyFloor';
+      floor.position.y = 0.36;
+      group.add(floor);
+
+      for (const px of [-1.8, 1.8]) {
+        for (const pz of [-1.6, 1.6]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.9, 0.32), timberMat);
+          post.position.set(px, 1.6, pz);
+          group.add(post);
+        }
+      }
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.25, 3.8), ironMat);
+      canopy.position.y = 3.1;
+      group.add(canopy);
+      return group;
+    }
+
+    case 'DefenseTower': {
+      // Guard Tower: timber-and-steel bastion with rotating ballista turret
+      const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.35, 2.2, 6), timberMat);
+      legs.position.y = 1.1;
+      group.add(legs);
+
+      const parapet = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.95, 0.65, 6), ironMat);
+      parapet.position.y = 2.35;
+      group.add(parapet);
+
+      const turret = new THREE.Group();
+      turret.name = 'turret';
+      turret.position.y = 2.85;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.38, 0.5), bronzeMat);
+      turret.add(body);
+      const bow = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 1.9), timberMat);
+      bow.position.x = 0.45;
+      turret.add(bow);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.35, 6), darkIronMat);
+      barrel.rotation.z = -Math.PI / 2;
+      barrel.position.x = 0.7;
+      turret.add(barrel);
+      group.add(turret);
+      return group;
+    }
+
+    case 'EnergyCrystal': {
+      // Iconic glowing crimson Redstone Crystal cluster!
+      const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.55, 5), redstoneMat.clone());
+      c1.name = 'crystalCore';
+      c1.position.y = 0.75;
+      group.add(c1);
+      const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.25, 1.05, 5), redstoneMat.clone());
+      c2.position.set(0.34, 0.45, 0.18);
+      c2.rotation.z = -0.35;
+      group.add(c2);
+      const c3 = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.95, 5), redstoneMat.clone());
+      c3.position.set(-0.3, 0.4, -0.2);
+      c3.rotation.z = 0.32;
+      group.add(c3);
+      return group;
+    }
+
+    case 'TitaniumOre': {
+      // Gleaming Gold Ore deposit!
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.68, 0), ironMat);
+      rock.position.y = 0.42;
+      group.add(rock);
+      const vein1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), goldMat);
+      vein1.position.set(0.32, 0.55, 0.22);
+      group.add(vein1);
+      const vein2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), goldMat);
+      vein2.position.set(-0.3, 0.48, -0.2);
+      group.add(vein2);
+      return group;
+    }
+
+    case 'TitaniumCube': {
+      // Forged Steel & Gold Bar crate
+      const block = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.62, 0.92), ironMat);
+      block.position.y = 0.31;
+      group.add(block);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.16, 0.96), goldMat);
+      trim.position.y = 0.48;
+      group.add(trim);
+      return group;
+    }
+
+    case 'PowerCell': {
+      // Pressurized Redstone Core canister
+      const can = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.85, 8), bronzeMat);
+      can.position.y = 0.425;
+      group.add(can);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.28, 8), redstoneMat.clone());
+      band.position.y = 0.45;
+      group.add(band);
+      return group;
+    }
+
+    case 'AlienAnt': {
+      // Beast Horde Stalker: muscular feral olive-bronze quadruped with dorsal spines
+      const beastMat = new THREE.MeshStandardMaterial({ color: 0x5c4a2e, roughness: 0.78, flatShading: true });
+      const spineMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.65, flatShading: true });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 1.5 });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.65, 0.8), beastMat);
+      torso.position.y = 0.62;
+      group.add(torso);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.48, 0.55), beastMat);
+      head.position.set(0.82, 0.75, 0);
+      group.add(head);
+      for (const ez of [-0.16, 0.16]) {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.1), eyeMat);
+        eye.position.set(1.12, 0.84, ez);
+        group.add(eye);
+      }
+      for (let i = 0; i < 3; i++) {
+        const sp = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 4), spineMat);
+        sp.position.set(0.35 - i * 0.4, 1.08, 0);
+        sp.rotation.z = 0.35;
+        group.add(sp);
+      }
+      return group;
+    }
+
+    case 'AlienWasp': {
+      // Beast Horde Tempest: swooping winged forest predator
+      const beastMat = new THREE.MeshStandardMaterial({ color: 0x452822, roughness: 0.7, flatShading: true });
+      const wingMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.6, side: THREE.DoubleSide });
+      const body = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.45, 6), beastMat);
+      body.rotation.z = -Math.PI / 2;
+      group.add(body);
+      const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 1.55), wingMat);
+      wingL.name = 'wingL';
+      wingL.position.set(0.1, 0.15, 0.85);
+      group.add(wingL);
+      const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 1.55), wingMat);
+      wingR.name = 'wingR';
+      wingR.position.set(0.1, 0.15, -0.85);
+      group.add(wingR);
+      return group;
+    }
+
+    case 'Rock': {
+      // Moss-capped weathered grey highland boulder
+      const r = Math.max(0.95, entity.radius * 0.85);
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x5b6268, roughness: 0.92, flatShading: true });
+      const mossMat = new THREE.MeshStandardMaterial({ color: 0x3b6b35, roughness: 0.88, flatShading: true });
+      const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), stoneMat);
+      boulder.scale.set(1.1, 0.78, 1.0);
+      boulder.position.y = r * 0.45;
+      group.add(boulder);
+      const moss = new THREE.Mesh(new THREE.DodecahedronGeometry(r * 0.72, 0), mossMat);
+      moss.scale.set(1.05, 0.35, 1.0);
+      moss.position.y = r * 0.88;
+      group.add(moss);
+      return group;
+    }
+
+    case 'Crater': {
+      // Overgrown mossy stone hollow
+      const r = Math.max(1.8, entity.radius);
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(r * 0.78, r * 0.18, 6, 12),
+        new THREE.MeshStandardMaterial({ color: 0x4b5548, roughness: 0.95, flatShading: true })
+      );
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 0.1;
+      group.add(rim);
+      return group;
+    }
+
+    default:
+      // Ground/flying Legion units use the rich articulated chassis builders (with cargo arms & turrets)
+      return null;
   }
-
-  return group;
 }
 
 /**
- * Creates the 3D mesh group for any game EntityState, preferring open-source
- * CC0 Kenney Space Kit models (falling back to procedural geometry while loading).
+ * Creates the 3D mesh group for any game EntityState in the Savage: Newerth style.
  */
 export function createEntityMesh(entity: EntityState): THREE.Group {
-  let group: THREE.Group | null = tryBuildKenneyMesh(entity);
+  let group: THREE.Group | null = buildSavageMesh(entity);
 
   if (!group) {
     switch (entity.type) {

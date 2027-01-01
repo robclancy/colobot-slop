@@ -72,13 +72,15 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           className="brand brand-btn"
           onClick={onOpenTitle}
-          title="Return to Helios-9 Campaign Map"
+          title="Return to Newerth Campaign Map"
         >
-          <div className="brand-icon">
-            <Cpu size={14} />
-          </div>
+          <img
+            src="/assets/newerth/legion-crest.jpg"
+            alt="Legion Emblem"
+            className="topbar-crest-img"
+          />
           <div className="brand-title">
-            HELIOS-9 <span className="brand-sub">// IRON PROTOCOL</span>
+            NEWERTH <span className="brand-sub">// IRON COMMAND</span>
           </div>
         </button>
 

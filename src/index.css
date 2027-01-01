@@ -2024,3 +2024,36 @@ button:disabled {
   overflow: auto;
   color: #a5f3fc;
 }
+
+/* === Savage: The Battle for Newerth Visual Theme === */
+.newerth-title-bg {
+  background-image:
+    linear-gradient(135deg, rgba(8, 12, 10, 0.72), rgba(14, 18, 14, 0.84)),
+    url('/assets/newerth/hero-bg.jpg');
+  background-size: cover;
+  background-position: center;
+}
+
+.newerth-brand-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.newerth-crest-img {
+  width: 66px;
+  height: 66px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  box-shadow: 0 0 18px rgba(220, 38, 38, 0.3);
+  flex-shrink: 0;
+}
+
+.topbar-crest-img {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  object-fit: cover;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
