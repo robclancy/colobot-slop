@@ -77,14 +77,14 @@ type PyRunBotScriptFn = PyProxy &
 function buildTargetInput(
   x: number,
   y: number,
-  z: number | null,
-  id: string | null
+  z: number | null | undefined,
+  id: string | null | undefined
 ): TargetInput {
   const target: { x: number; y: number; z?: number; id?: string } = { x, y };
-  if (z !== null && Number.isFinite(z)) {
+  if (z != null && Number.isFinite(z)) {
     target.z = z;
   }
-  if (id !== null && id.length > 0) {
+  if (typeof id === 'string' && id.length > 0) {
     target.id = id;
   }
   return target;

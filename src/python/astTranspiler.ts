@@ -79,7 +79,9 @@ class Buildings(GameEnum):
     Stronghold = "BaseHub"
     BaseHub = "BaseHub"
     Armory = "Converter"
+    Arsenal = "Converter"
     Converter = "Converter"
+    Garrison = "PowerStation"
     Generator = "PowerStation"
     PowerStation = "PowerStation"
     Workshop = "BotFactory"
@@ -89,34 +91,39 @@ class Buildings(GameEnum):
 
 
 class Bots(GameEnum):
-    """Autonomous robot chassis types you can program and fabricate.
+    """Autonomous Legion of Man unit types you can program and train.
 
     Members:
-        WheeledGrabber: Ground rover with articulated cargo claw for hauling resources.
-        ScoutDrone: High-speed hovering recon drone that flies over obstacles.
-        WingedGrabber: Flying cargo hauler capable of lifting resources over terrain.
-        Builder: Heavy engineering rover specialized in constructing colony buildings.
-        Shooter: Armored combat rover equipped with a rotating laser turret.
+        Worker (alias WheeledGrabber): Frontier worker for mining Gold and hauling Steel.
+        Nomad (alias WingedGrabber / ScoutDrone): Agile frontier runner for Redstone & scouting.
+        Engineer (alias Builder): Master builder for Stronghold expansion and Guard Towers.
+        Ballista (alias Shooter): Wheeled siege engine armed with heavy bolts.
     """
 
+    Worker = "WheeledGrabber"
     WheeledGrabber = "WheeledGrabber"
+    Nomad = "WingedGrabber"
     ScoutDrone = "ScoutDrone"
     WingedGrabber = "WingedGrabber"
+    Engineer = "Builder"
     Builder = "Builder"
+    Ballista = "Shooter"
     Shooter = "Shooter"
 
 
 class Enemies(GameEnum):
-    """Hostile alien insect species.
+    """Hostile Beast Horde creatures.
 
     Members:
-        Any: Wildcard matching any hostile alien entity in radar() calls.
-        AlienAnt: Ground-crawling alien insect that attacks bots and structures.
-        AlienWasp: Flying alien insectoid that swoops over terrain obstacles.
+        Any: Wildcard matching any hostile Beast in radar() calls.
+        Stalker (alias AlienAnt): Fast feral Beast Horde attacker.
+        Predator (alias AlienWasp): Heavy armored Beast Horde bruiser.
     """
 
     Any = "Enemy"
+    Stalker = "AlienAnt"
     AlienAnt = "AlienAnt"
+    Predator = "AlienWasp"
     AlienWasp = "AlienWasp"
 
 
