@@ -91,7 +91,7 @@ function emptyStats(): WorldStats {
 }
 
 export class SimulationEngine implements ISimulationEngine {
-  private scenarioId: ScenarioId = 'tutorial1';
+  private scenarioId: ScenarioId = 'ch1';
   private simTime = 0;
   private speed: SimSpeed = 1;
   private paused = false;
@@ -117,7 +117,7 @@ export class SimulationEngine implements ISimulationEngine {
   private snapshotListeners = new Set<(snapshot: WorldSnapshot) => void>();
   private logListeners = new Set<(entry: ConsoleLogEntry) => void>();
 
-  constructor(initialScenario: ScenarioId = 'tutorial1') {
+  constructor(initialScenario: ScenarioId = 'ch1') {
     this.loadScenario(initialScenario);
   }
 
@@ -134,9 +134,13 @@ export class SimulationEngine implements ISimulationEngine {
       stats: this.stats,
       entities: this.entities,
       cubePickedUp: this.cubePickedUp,
+      waveNumber: this.waveNumber,
     });
     const missionComplete =
-      !this.missionFailed && objectives.length > 0 && objectives.every((o) => o.completed);
+      this.scenarioId !== 'endless' &&
+      !this.missionFailed &&
+      objectives.length > 0 &&
+      objectives.every((o) => o.completed);
     this.missionComplete = missionComplete;
 
     return {
@@ -397,6 +401,21 @@ export class SimulationEngine implements ISimulationEngine {
       this.waveNumber += 1;
       this.nextWaveIn = this.waveInterval;
       this.spawnWave(this.waveNumber);
+      if (this.scenarioId === 'endless' && this.waveNumber % 2 === 0) {
+        const angle = (this.waveNumber * 1.45) % (Math.PI * 2);
+        const r = 18 + (this.waveNumber % 3) * 3;
+        const oreSpot = this.findOpenSpotNear(Math.cos(angle) * r, Math.sin(angle) * r, 2.0);
+        this.entities.push(createResourceEntity(this.nextId('ore'), 'TitaniumOre', oreSpot.x, oreSpot.y));
+        const crysSpot = this.findOpenSpotNear(
+          Math.cos(angle + Math.PI) * r,
+          Math.sin(angle + Math.PI) * r,
+          2.0
+        );
+        this.entities.push(
+          createResourceEntity(this.nextId('crystal'), 'EnergyCrystal', crysSpot.x, crysSpot.y)
+        );
+        this.addLog('system', 'Seismic shift exposed new Titanium Ore & Aether Crystal deposits!', 'system');
+      }
     }
   }
 

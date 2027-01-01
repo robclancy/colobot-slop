@@ -283,17 +283,135 @@ while True:
         wait(0.5)
 `;
 
+const WINGED_CRYSTAL_HARVESTER = `# Aerial Aether Crystal Harvester (WingedGrabber)
+# Flies directly over canyon boulders to collect EnergyCrystals and forge PowerCells!
+
+def check_power():
+    if get_energy() < 30:
+        station = radar(Buildings.PowerStation)
+        if station:
+            log("Returning to PowerStation to recharge...")
+            goto(station)
+            recharge()
+
+log("WingedGrabber aerial crystal loop online.")
+
+while True:
+    check_power()
+
+    if has_cargo(Resources.EnergyCrystal):
+        hub = radar(Buildings.BaseHub)
+        if hub:
+            goto(hub)
+            drop()
+            log("Forged a new PowerCell from Aether Crystal!")
+            wait(0.5)
+    else:
+        crystal = radar(Resources.EnergyCrystal, 120)
+        if crystal:
+            log(f"Flying to {crystal.type} ({crystal.distance:.1f}m away)...")
+            goto(crystal)
+            grab()
+        else:
+            log("No Aether Crystals remaining. Standing by...")
+            wait(2.0)
+`;
+
+const CH4_BUILDER = `# Ch. 4 — Iron Bastion Builder
+# 1) Builds a DefenseTower near BaseHub using a TitaniumCube.
+# 2) Fabricates a reinforcement Shooter at BotFactory using a second TitaniumCube.
+
+def check_power():
+    if get_energy() < 30:
+        station = radar(Buildings.PowerStation)
+        if station:
+            goto(station)
+            recharge()
+
+def fetch_cube():
+    while not has_cargo(Resources.TitaniumCube):
+        check_power()
+        cube = radar(Resources.TitaniumCube, 120)
+        if cube:
+            goto(cube)
+            grab()
+        else:
+            log("Waiting for a refined TitaniumCube...")
+            wait(2.0)
+
+log("Iron Bastion construction sequence started.")
+
+# Step 1: Erect DefenseTower
+fetch_cube()
+hub = radar(Buildings.BaseHub)
+if hub:
+    goto((hub.x + 10, hub.y + 7))
+if build(Buildings.DefenseTower):
+    log("DefenseTower online!")
+
+# Step 2: Fabricate reinforcement Shooter at BotFactory
+fetch_cube()
+factory = radar(Buildings.BotFactory)
+if factory:
+    goto(factory)
+    if produce(Bots.Shooter):
+        log("Reinforcement Shooter fabricated!")
+`;
+
+const CH5_BUILDER = `# Ch. 5 — The Valkyrie Signal Builder
+# Fortifies Helios Summit by constructing 2 DefenseTowers on opposite flanks!
+
+TOWER_SITES = [
+    (11, 8),
+    (-11, -8),
+]
+
+def check_power():
+    if get_energy() < 30:
+        station = radar(Buildings.PowerStation)
+        if station:
+            goto(station)
+            recharge()
+
+def fetch_cube():
+    while not has_cargo(Resources.TitaniumCube):
+        check_power()
+        cube = radar(Resources.TitaniumCube, 120)
+        if cube:
+            goto(cube)
+            grab()
+        else:
+            log("Waiting for TitaniumCube from Converter...")
+            wait(2.0)
+
+log("Helios Summit fortification sequence initiated.")
+
+for idx, site in enumerate(TOWER_SITES, start=1):
+    fetch_cube()
+    log(f"Deploying DefenseTower #{idx} at {site}...")
+    goto(site)
+    if build(Buildings.DefenseTower):
+        log(f"DefenseTower #{idx} operational!")
+    else:
+        move(3)
+        build(Buildings.DefenseTower)
+`;
+
 export function getStarterScript(
   scenarioId: ScenarioId,
   botId: string,
   botType: BotType
 ): string {
-  if (scenarioId === 'tutorial1' && (botId === 'grabber-1' || botType === 'WheeledGrabber')) {
+  if (scenarioId === 'ch1' && (botId === 'grabber-1' || botType === 'WheeledGrabber')) {
     return TUTORIAL1_GRABBER;
   }
 
-  if (scenarioId === 'tutorial2' && (botId === 'grabber-1' || botType === 'WheeledGrabber')) {
+  if (scenarioId === 'ch2' && (botId === 'grabber-1' || botType === 'WheeledGrabber')) {
     return TUTORIAL2_GRABBER;
+  }
+
+  if (botType === 'WingedGrabber' || botId.startsWith('wing')) {
+    return WINGED_CRYSTAL_HARVESTER;
   }
 
   if (botId === 'scout-1' || botType === 'ScoutDrone') {
@@ -301,6 +419,8 @@ export function getStarterScript(
   }
 
   if (botId === 'builder-1' || botType === 'Builder') {
+    if (scenarioId === 'ch4') return CH4_BUILDER;
+    if (scenarioId === 'ch5') return CH5_BUILDER;
     return SANDBOX_BUILDER;
   }
 

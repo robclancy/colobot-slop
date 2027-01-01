@@ -25,6 +25,15 @@ import {
   saveScript,
   clearSavedScript,
 } from './python';
+import {
+  ALL_SCENARIOS_ORDER,
+  loadProgress,
+  recordEndlessWave,
+  recordMissionVictory,
+  saveProgress,
+  type CampaignProgress,
+} from './game/progression';
+import { soundEngine } from './audio/soundEngine';
 import { Viewport3D } from './renderer';
 import { TopBar, type PyodideStatus } from './components/TopBar';
 import { InspectorOverlay } from './components/InspectorOverlay';
@@ -32,8 +41,11 @@ import { ManualOverrideBar } from './components/ManualOverrideBar';
 import { CodeEditor } from './components/CodeEditor';
 import { ApiReferencePanel } from './components/ApiReferencePanel';
 import { ConsolePanel } from './components/ConsolePanel';
+import { TitleScreen } from './components/TitleScreen';
+import { BriefingModal } from './components/BriefingModal';
+import { DebriefModal } from './components/DebriefModal';
+import { CodexModal } from './components/CodexModal';
 
-const SCENARIO_ORDER: ScenarioId[] = ['tutorial1', 'tutorial2', 'sandbox'];
 const UI_THROTTLE_MS = 66; // ~15fps React HUD updates while 3D runs at 60fps
 const MAX_LOGS = 400;
 
@@ -58,10 +70,9 @@ function hydrateScriptsForSnapshot(
 }
 
 export const App: React.FC = () => {
-  // Singletons for the lifetime of the app
   const engineRef = useRef<SimulationEngine | null>(null);
   if (!engineRef.current) {
-    engineRef.current = new SimulationEngine();
+    engineRef.current = new SimulationEngine('ch1');
   }
   const engine = engineRef.current;
 
@@ -70,6 +81,18 @@ export const App: React.FC = () => {
     scriptManagerRef.current = new BotScriptManager(engine);
   }
   const scriptManager = scriptManagerRef.current;
+
+  const [progress, setProgress] = useState<CampaignProgress>(() => {
+    const loaded = loadProgress();
+    soundEngine.setMuted(loaded.soundMuted);
+    return loaded;
+  });
+
+  // Game shell screens
+  const [showTitleScreen, setShowTitleScreen] = useState<boolean>(true);
+  const [showBriefing, setShowBriefing] = useState<boolean>(false);
+  const [showCodex, setShowCodex] = useState<boolean>(false);
+  const [debriefDismissed, setDebriefDismissed] = useState<boolean>(false);
 
   const [snapshot, setSnapshot] = useState<WorldSnapshot>(() => engine.getSnapshot());
   const [scenarioId, setScenarioId] = useState<ScenarioId>(() => engine.getSnapshot().scenarioId);
@@ -92,7 +115,20 @@ export const App: React.FC = () => {
   const [manualOverrideEnabled, setManualOverrideEnabled] = useState<boolean>(false);
   const [rightTab, setRightTab] = useState<'code' | 'api'>('code');
 
-  // Initialize Pyodide in background & subscribe to status changes
+  // Track previous snapshot metrics to fire Web Audio SFX and record progression once per event
+  const prevMetricsRef = useRef({
+    scenarioId: snapshot.scenarioId,
+    oreCollected: 0,
+    cubesRefined: 0,
+    rechargesDone: 0,
+    buildingsBuilt: 0,
+    enemiesKilled: 0,
+    waveNumber: 0,
+    beamIds: new Set<string>(),
+    missionComplete: false,
+    missionFailed: false,
+  });
+
   useEffect(() => {
     const unsubStatus = scriptManager.onStatusChange((status) => {
       setPyodideStatus(status);
@@ -104,7 +140,6 @@ export const App: React.FC = () => {
     };
   }, [scriptManager]);
 
-  // Subscribe to simulation snapshots (throttled ~15fps) and console logs
   useEffect(() => {
     let lastUpdate = 0;
     let pendingTimer: number | null = null;
@@ -155,7 +190,7 @@ export const App: React.FC = () => {
     };
   }, [engine]);
 
-  // Drive SimulationEngine.step(dt) in requestAnimationFrame
+  // Pause simulation while Title Screen or Briefing Modal is open
   useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
@@ -163,7 +198,9 @@ export const App: React.FC = () => {
     const loop = (now: number) => {
       const dt = Math.min(0.1, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
-      engine.step(dt);
+      if (!showTitleScreen && !showBriefing) {
+        engine.step(dt);
+      }
       rafId = window.requestAnimationFrame(loop);
     };
 
@@ -171,14 +208,83 @@ export const App: React.FC = () => {
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [engine]);
+  }, [engine, showTitleScreen, showBriefing]);
+
+  // Trigger procedural audio feedback & save campaign progression on milestones
+  useEffect(() => {
+    const prev = prevMetricsRef.current;
+
+    if (prev.scenarioId !== snapshot.scenarioId) {
+      prevMetricsRef.current = {
+        scenarioId: snapshot.scenarioId,
+        oreCollected: snapshot.stats.oreCollected,
+        cubesRefined: snapshot.stats.cubesRefined,
+        rechargesDone: snapshot.stats.rechargesDone,
+        buildingsBuilt: snapshot.stats.buildingsBuilt,
+        enemiesKilled: snapshot.stats.enemiesKilled,
+        waveNumber: snapshot.waveNumber,
+        beamIds: new Set(snapshot.beams.map((b) => b.id)),
+        missionComplete: snapshot.missionComplete,
+        missionFailed: snapshot.missionFailed,
+      };
+      return;
+    }
+
+    if (snapshot.beams.some((b) => !prev.beamIds.has(b.id))) {
+      soundEngine.playLaser();
+    }
+    if (snapshot.stats.enemiesKilled > prev.enemiesKilled) {
+      soundEngine.playExplosion();
+    }
+    if (snapshot.stats.cubesRefined > prev.cubesRefined) {
+      soundEngine.playSmelt();
+    }
+    if (snapshot.stats.rechargesDone > prev.rechargesDone) {
+      soundEngine.playRecharge();
+    }
+    if (snapshot.stats.buildingsBuilt > prev.buildingsBuilt) {
+      soundEngine.playBuild();
+    }
+    if (snapshot.stats.oreCollected > prev.oreCollected) {
+      soundEngine.playGrab();
+    }
+    if (snapshot.waveNumber > prev.waveNumber) {
+      soundEngine.playWaveAlert();
+      if (snapshot.scenarioId === 'endless') {
+        setProgress((p) => recordEndlessWave(p, snapshot.waveNumber));
+      }
+    }
+    if (snapshot.missionComplete && !prev.missionComplete) {
+      soundEngine.playMissionComplete();
+      setDebriefDismissed(false);
+      setProgress((p) =>
+        recordMissionVictory(p, snapshot.scenarioId, snapshot.simTime, snapshot.stats)
+      );
+    }
+    if (snapshot.missionFailed && !prev.missionFailed) {
+      soundEngine.playMissionFailed();
+      setDebriefDismissed(false);
+    }
+
+    prevMetricsRef.current = {
+      scenarioId: snapshot.scenarioId,
+      oreCollected: snapshot.stats.oreCollected,
+      cubesRefined: snapshot.stats.cubesRefined,
+      rechargesDone: snapshot.stats.rechargesDone,
+      buildingsBuilt: snapshot.stats.buildingsBuilt,
+      enemiesKilled: snapshot.stats.enemiesKilled,
+      waveNumber: snapshot.waveNumber,
+      beamIds: new Set(snapshot.beams.map((b) => b.id)),
+      missionComplete: snapshot.missionComplete,
+      missionFailed: snapshot.missionFailed,
+    };
+  }, [snapshot]);
 
   const bots = useMemo(
     () => snapshot.entities.filter((e) => e.category === 'bot'),
     [snapshot.entities]
   );
 
-  // Ensure any newly spawned bots (e.g. from BotFactory) get a starter/saved script
   useEffect(() => {
     setScripts((prev) => {
       let changed = false;
@@ -187,8 +293,7 @@ export const App: React.FC = () => {
       for (const bot of bots) {
         if (next[bot.id] === undefined) {
           next[bot.id] =
-            saved[bot.id] ??
-            getStarterScript(scenarioId, bot.id, bot.type as BotType);
+            saved[bot.id] ?? getStarterScript(scenarioId, bot.id, bot.type as BotType);
           changed = true;
         }
       }
@@ -196,7 +301,6 @@ export const App: React.FC = () => {
     });
   }, [bots, scenarioId]);
 
-  // Keep activeBotId valid if current bot is destroyed
   useEffect(() => {
     if (activeBotId && bots.some((b) => b.id === activeBotId)) {
       return;
@@ -217,21 +321,24 @@ export const App: React.FC = () => {
   const scenarioInfo = useMemo(() => getScenarioInfo(scenarioId), [scenarioId]);
 
   const nextScenarioId = useMemo<ScenarioId | null>(() => {
-    const idx = SCENARIO_ORDER.indexOf(scenarioId);
-    if (idx >= 0 && idx < SCENARIO_ORDER.length - 1) {
-      return SCENARIO_ORDER[idx + 1];
+    const idx = ALL_SCENARIOS_ORDER.indexOf(scenarioId);
+    if (idx >= 0 && idx < ALL_SCENARIOS_ORDER.length - 1) {
+      return ALL_SCENARIOS_ORDER[idx + 1];
     }
     return null;
   }, [scenarioId]);
 
-  const handleSelectScenario = useCallback(
-    (nextId: ScenarioId) => {
+  const launchScenario = useCallback(
+    (nextId: ScenarioId, openBriefingModal: boolean) => {
       scriptManager.stopAll();
       engine.loadScenario(nextId);
       const fresh = engine.getSnapshot();
       setScenarioId(nextId);
       setSnapshot(fresh);
       setLogs([]);
+      setDebriefDismissed(false);
+      setShowTitleScreen(false);
+      setShowBriefing(openBriefingModal);
       const firstBot = fresh.entities.find((e) => e.category === 'bot') ?? null;
       setActiveBotId(firstBot ? firstBot.id : null);
       setSelectedEntityId(firstBot ? firstBot.id : null);
@@ -240,46 +347,64 @@ export const App: React.FC = () => {
     [engine, scriptManager]
   );
 
+  const handleSelectScenario = useCallback(
+    (nextId: ScenarioId) => {
+      launchScenario(nextId, true);
+    },
+    [launchScenario]
+  );
+
   const handleResetMission = useCallback(() => {
     scriptManager.stopAll();
     engine.resetScenario();
     const fresh = engine.getSnapshot();
     setSnapshot(fresh);
+    setDebriefDismissed(false);
     const firstBot = fresh.entities.find((e) => e.category === 'bot') ?? null;
     setActiveBotId(firstBot ? firstBot.id : null);
     setSelectedEntityId(firstBot ? firstBot.id : null);
-    // Preserve saved Python scripts; hydrate any missing ones
-    setScripts((prev) => hydrateScriptsForSnapshot(fresh.scenarioId, fresh.entities, prev));
-  }, [engine, scriptManager]);
+    setScripts((prev) => hydrateScriptsForSnapshot(scenarioId, fresh.entities, prev));
+  }, [engine, scriptManager, scenarioId]);
 
-  const handleNextMission = useCallback(() => {
-    if (nextScenarioId) {
-      handleSelectScenario(nextScenarioId);
-    }
-  }, [nextScenarioId, handleSelectScenario]);
+  const handleToggleSound = useCallback(() => {
+    setProgress((prev) => {
+      const muted = !prev.soundMuted;
+      soundEngine.setMuted(muted);
+      const next = { ...prev, soundMuted: muted };
+      saveProgress(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleUnlockAll = useCallback(() => {
+    setProgress((prev) => {
+      const next = { ...prev, unlockAll: !prev.unlockAll };
+      saveProgress(next);
+      return next;
+    });
+  }, []);
 
   const handleTogglePause = useCallback(() => {
     engine.setPaused(!snapshot.paused);
-    setSnapshot(engine.getSnapshot());
   }, [engine, snapshot.paused]);
 
   const handleSetSpeed = useCallback(
-    (spd: SimSpeed) => {
-      engine.setPaused(false);
-      engine.setSpeed(spd);
-      setSnapshot(engine.getSnapshot());
+    (speed: SimSpeed) => {
+      engine.setSpeed(speed);
+      if (snapshot.paused && speed > 0) {
+        engine.setPaused(false);
+      }
     },
-    [engine]
+    [engine, snapshot.paused]
   );
 
   const handleSelectEntity = useCallback(
     (entityId: string | null) => {
       setSelectedEntityId(entityId);
-      if (entityId) {
-        const entity = engine.getSnapshot().entities.find((e) => e.id === entityId);
-        if (entity && entity.category === 'bot') {
-          setActiveBotId(entity.id);
-        }
+      if (!entityId) return;
+      const entity = engine.getSnapshot().entities.find((e) => e.id === entityId);
+      if (entity && entity.category === 'bot') {
+        setActiveBotId(entity.id);
       }
     },
     [engine]
@@ -299,41 +424,51 @@ export const App: React.FC = () => {
     [activeBotId, scenarioId]
   );
 
-  const handleRunBot = useCallback(() => {
+  const handleRunBot = useCallback(
+    (botId?: string) => {
+      const targetId = botId ?? activeBotId;
+      if (!targetId) return;
+      const code = scripts[targetId] ?? '';
+      if (snapshot.paused) {
+        engine.setPaused(false);
+      }
+      scriptManager.runScript(targetId, code);
+    },
+    [activeBotId, scripts, snapshot.paused, engine, scriptManager]
+  );
+
+  const handlePauseResumeBot = useCallback(() => {
     if (!activeBot) return;
     if (activeBot.scriptStatus === 'paused') {
       scriptManager.resumeBot(activeBot.id);
-      return;
+    } else if (activeBot.scriptStatus === 'running') {
+      scriptManager.pauseBot(activeBot.id);
     }
-    const code = scripts[activeBot.id] ?? '';
-    void scriptManager.runScript(activeBot.id, code);
-  }, [activeBot, scripts, scriptManager]);
-
-  const handlePauseBot = useCallback(() => {
-    if (!activeBot) return;
-    scriptManager.pauseBot(activeBot.id);
   }, [activeBot, scriptManager]);
 
-  const handleStopBot = useCallback(() => {
-    if (!activeBot) return;
-    scriptManager.stopBot(activeBot.id);
-  }, [activeBot, scriptManager]);
+  const handleStopBot = useCallback(
+    (botId?: string) => {
+      const targetId = botId ?? activeBotId;
+      if (!targetId) return;
+      scriptManager.stopBot(targetId);
+    },
+    [activeBotId, scriptManager]
+  );
 
   const handleResetScript = useCallback(() => {
     if (!activeBot) return;
-    scriptManager.stopBot(activeBot.id);
     clearSavedScript(scenarioId, activeBot.id);
     const starter = getStarterScript(scenarioId, activeBot.id, activeBot.type as BotType);
     setScripts((prev) => ({ ...prev, [activeBot.id]: starter }));
-  }, [activeBot, scenarioId, scriptManager]);
+  }, [activeBot, scenarioId]);
 
   const handleInsertSnippet = useCallback(
     (snippet: string) => {
       if (!activeBotId) return;
       setScripts((prev) => {
-        const current = prev[activeBotId] ?? '';
-        const separator = current.endsWith('\n') || current.length === 0 ? '' : '\n';
-        const updated = `${current}${separator}${snippet}\n`;
+        const existing = prev[activeBotId] ?? '';
+        const separator = existing.endsWith('\n') || existing.length === 0 ? '' : '\n';
+        const updated = `${existing}${separator}${snippet}\n`;
         saveScript(scenarioId, activeBotId, updated);
         return { ...prev, [activeBotId]: updated };
       });
@@ -344,30 +479,48 @@ export const App: React.FC = () => {
 
   const handleRunManualCommand = useCallback(
     (botId: string, command: string) => {
-      void scriptManager.runOneShotCommand(botId, command);
+      if (snapshot.paused) {
+        engine.setPaused(false);
+      }
+      scriptManager.runOneShotCommand(botId, command);
     },
-    [scriptManager]
+    [engine, scriptManager, snapshot.paused]
   );
 
-  const handleFabricateBot = useCallback(
+  const handleManualProduceBot = useCallback(
     (botType: BotType) => {
       const res = engine.manualProduceBot(botType);
       if (!res.ok && res.message) {
-        engine.addLog('system', `BotFactory: ${res.message}`, 'warn');
+        engine.addLog('factory', res.message, 'warn');
       }
     },
     [engine]
   );
 
-  const activeScript = activeBotId ? scripts[activeBotId] ?? '' : '';
-  const activeStatus = activeBot?.scriptStatus ?? 'idle';
+  const activeCode = activeBotId ? (scripts[activeBotId] ?? '') : '';
+  const activeBotStatus = activeBot?.scriptStatus ?? 'idle';
+  const isRunning = activeBotStatus === 'running';
+  const isPaused = activeBotStatus === 'paused';
+  const pyodideReady = pyodideStatus === 'ready';
+
+  const showDebriefModal =
+    !showTitleScreen &&
+    !showBriefing &&
+    !debriefDismissed &&
+    (snapshot.missionComplete || snapshot.missionFailed);
 
   return (
-    <div className="app-shell">
+    <div className="app-root">
       <TopBar
         scenarios={SCENARIOS}
         scenarioId={scenarioId}
+        progress={progress}
         onSelectScenario={handleSelectScenario}
+        onOpenTitle={() => setShowTitleScreen(true)}
+        onOpenBriefing={() => setShowBriefing(true)}
+        onOpenCodex={() => setShowCodex(true)}
+        soundMuted={progress.soundMuted}
+        onToggleSound={handleToggleSound}
         paused={snapshot.paused}
         speed={snapshot.speed}
         onTogglePause={handleTogglePause}
@@ -377,13 +530,13 @@ export const App: React.FC = () => {
         nextWaveIn={snapshot.nextWaveIn}
         pyodideStatus={pyodideStatus}
         showPaths={showPaths}
-        onTogglePaths={() => setShowPaths((prev) => !prev)}
+        onTogglePaths={() => setShowPaths((v) => !v)}
       />
 
-      <main className="workspace-split">
-        {/* Left 58%: 3D Viewport + Floating Overlays + Manual Override Bar */}
+      <main className="main-split">
+        {/* Left Pane: 3D Planetary Viewport + HUD Overlays + Manual Override */}
         <div className="viewport-pane">
-          <div className="viewport-stage">
+          <div className="viewport-canvas-wrap">
             <Viewport3D
               engine={engine}
               selectedEntityId={selectedEntityId}
@@ -391,58 +544,61 @@ export const App: React.FC = () => {
               showPaths={showPaths}
             />
 
-            <div className="viewport-hint">
-              LMB: Select · Drag: Orbit · RMB: Pan · Scroll: Zoom
-            </div>
-
             <InspectorOverlay
               scenarioInfo={scenarioInfo}
               objectives={snapshot.objectives}
               missionComplete={snapshot.missionComplete}
               missionFailed={snapshot.missionFailed}
               failReason={snapshot.failReason}
-              onNextMission={handleNextMission}
+              onNextMission={() => {
+                if (nextScenarioId) {
+                  launchScenario(nextScenarioId, true);
+                }
+              }}
               onResetMission={handleResetMission}
               selectedEntity={selectedEntity}
               onClearSelection={() => setSelectedEntityId(null)}
-              onFabricateBot={handleFabricateBot}
+              onFabricateBot={handleManualProduceBot}
               nextScenarioId={nextScenarioId}
             />
+
+            <div className="viewport-hint">
+              LMB: Select · Drag: Orbit · RMB: Pan · Scroll: Zoom
+            </div>
           </div>
 
           <ManualOverrideBar
             enabled={manualOverrideEnabled}
-            onToggleEnabled={() => setManualOverrideEnabled((prev) => !prev)}
+            onToggleEnabled={() => setManualOverrideEnabled((v) => !v)}
             activeBot={activeBot}
-            pyodideReady={pyodideStatus === 'ready'}
+            pyodideReady={pyodideReady}
             onRunCommand={handleRunManualCommand}
           />
         </div>
 
-        {/* Right 42%: Bot Script Tabs + Toolbar + CodeEditor / API Docs + Console */}
-        <div className="ide-pane">
-          {/* Bot Tabs */}
-          <div className="bot-tabs-bar" role="tablist" aria-label="Programmable Bots">
+        {/* Right Pane: Per-Bot Python IDE + API Docs + Console */}
+        <aside className="ide-pane">
+          <div className="bot-tabs-bar" role="tablist" aria-label="Autonomous Bots">
             {bots.length === 0 ? (
               <div style={{ padding: '7px 10px', fontSize: 12, color: '#64748b' }}>
-                No active bots
+                No active bots in sector
               </div>
             ) : (
               bots.map((bot) => {
                 const status = bot.scriptStatus ?? 'idle';
-                const isActive = bot.id === activeBotId;
+                const active = bot.id === activeBotId;
                 return (
                   <button
                     key={bot.id}
                     type="button"
                     role="tab"
-                    aria-selected={isActive}
-                    className={`bot-tab ${isActive ? 'active' : ''}`}
+                    aria-selected={active}
+                    className={`bot-tab ${active ? 'active' : ''}`}
                     onClick={() => handleSelectBotTab(bot.id)}
                     title={`${bot.name} (${bot.type}) — ${status}`}
                   >
                     <span className={`bot-tab-dot ${status}`} />
-                    <Bot size={13} />
+                    <Bot size={12} />
                     <span>{bot.name}</span>
                   </button>
                 );
@@ -450,39 +606,36 @@ export const App: React.FC = () => {
             )}
           </div>
 
-          {/* Script Controls & View Switcher Toolbar */}
           <div className="editor-toolbar">
             <div className="toolbar-actions">
               <button
                 type="button"
                 className="btn-primary"
-                onClick={handleRunBot}
-                disabled={!activeBot || pyodideStatus !== 'ready'}
-                title="Run or resume bot Python script (Ctrl/Cmd + Enter)"
+                disabled={!activeBot || !pyodideReady}
+                onClick={() => handleRunBot()}
+                title="Run Python script (Ctrl/Cmd + Enter)"
               >
                 <Play size={12} />
-                <span>{activeStatus === 'paused' ? 'Resume' : 'Run'}</span>
+                <span>Run</span>
               </button>
 
               <button
                 type="button"
                 className="btn-secondary warn"
-                onClick={handlePauseBot}
-                disabled={!activeBot || activeStatus !== 'running'}
-                title="Pause bot script execution"
+                disabled={!activeBot || (!isRunning && !isPaused)}
+                onClick={handlePauseResumeBot}
+                title={isPaused ? 'Resume script' : 'Pause script'}
               >
-                <Pause size={12} />
-                <span>Pause</span>
+                {isPaused ? <Play size={12} /> : <Pause size={12} />}
+                <span>{isPaused ? 'Resume' : 'Pause'}</span>
               </button>
 
               <button
                 type="button"
                 className="btn-secondary danger"
-                onClick={handleStopBot}
-                disabled={
-                  !activeBot || (activeStatus !== 'running' && activeStatus !== 'paused')
-                }
-                title="Stop bot script execution"
+                disabled={!activeBot || (!isRunning && !isPaused)}
+                onClick={() => handleStopBot()}
+                title="Stop script execution"
               >
                 <Square size={11} />
                 <span>Stop</span>
@@ -491,53 +644,58 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 className="btn-secondary"
-                onClick={handleResetScript}
                 disabled={!activeBot}
-                title="Restore starter Python script for this bot"
+                onClick={handleResetScript}
+                title="Restore default starter Python script for this bot"
               >
                 <RotateCcw size={12} />
                 <span>Reset Script</span>
               </button>
             </div>
 
-            <div className="segmented-group" role="tablist" aria-label="Editor View">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={rightTab === 'code'}
-                className={`seg-btn ${rightTab === 'code' ? 'active' : ''}`}
-                onClick={() => setRightTab('code')}
-              >
-                <Code2 size={12} />
-                <span>Code</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={rightTab === 'api'}
-                className={`seg-btn ${rightTab === 'api' ? 'active' : ''}`}
-                onClick={() => setRightTab('api')}
-              >
-                <BookOpen size={12} />
-                <span>API Docs</span>
-              </button>
+            <div className="toolbar-meta">
+              {activeBot?.activeLine != null && (
+                <span className="line-badge">Line {activeBot.activeLine}</span>
+              )}
+
+              <div className="ide-view-tabs" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightTab === 'code'}
+                  className={`ide-view-tab ${rightTab === 'code' ? 'active' : ''}`}
+                  onClick={() => setRightTab('code')}
+                >
+                  <Code2 size={12} />
+                  <span>Code</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightTab === 'api'}
+                  className={`ide-view-tab ${rightTab === 'api' ? 'active' : ''}`}
+                  onClick={() => setRightTab('api')}
+                >
+                  <BookOpen size={12} />
+                  <span>API Docs</span>
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* CodeMirror Editor or API Reference */}
-          <div className="editor-container">
+          <div className="editor-content-area">
             {rightTab === 'code' ? (
               activeBot ? (
                 <CodeEditor
-                  value={activeScript}
+                  value={activeCode}
                   onChange={handleCodeChange}
                   activeLine={activeBot.activeLine ?? null}
                   docKey={`${scenarioId}:${activeBot.id}`}
-                  onRunShortcut={handleRunBot}
+                  onRunShortcut={() => handleRunBot()}
                 />
               ) : (
-                <div style={{ padding: 16, color: '#64748b', fontSize: 12.5 }}>
-                  No programmable bot selected.
+                <div style={{ padding: 20, color: '#64748b', fontSize: 13 }}>
+                  Select or fabricate a bot to edit its Python script.
                 </div>
               )
             ) : (
@@ -545,15 +703,47 @@ export const App: React.FC = () => {
             )}
           </div>
 
-          {/* Live Console Output */}
           <ConsolePanel
             logs={logs}
             activeBotId={activeBotId}
             activeBotName={activeBot?.name ?? null}
             onClear={() => setLogs([])}
           />
-        </div>
+        </aside>
       </main>
+
+      {showTitleScreen && (
+        <TitleScreen
+          scenarios={SCENARIOS}
+          progress={progress}
+          onLaunchMission={(id) => launchScenario(id, true)}
+          onOpenCodex={() => setShowCodex(true)}
+          onToggleUnlockAll={handleToggleUnlockAll}
+        />
+      )}
+
+      {!showTitleScreen && showBriefing && (
+        <BriefingModal scenario={scenarioInfo} onDeploy={() => setShowBriefing(false)} />
+      )}
+
+      {showDebriefModal && (
+        <DebriefModal
+          scenario={scenarioInfo}
+          snapshot={snapshot}
+          nextChapterId={nextScenarioId}
+          onNextChapter={(nextId) => launchScenario(nextId, true)}
+          onRetry={handleResetMission}
+          onReturnToTitle={() => {
+            setDebriefDismissed(true);
+            setShowTitleScreen(true);
+          }}
+          onDismiss={() => setDebriefDismissed(true)}
+        />
+      )}
+
+      {showCodex && (
+        <CodexModal progress={progress} onClose={() => setShowCodex(false)} />
+      )}
     </div>
   );
 };

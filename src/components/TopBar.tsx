@@ -9,15 +9,27 @@ import {
   Loader2,
   CheckCircle2,
   ShieldAlert,
+  Map,
+  Radio,
+  BookOpen,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import type { ScenarioId, ScenarioInfo, SimSpeed } from '../types/game';
+import { isScenarioUnlocked, type CampaignProgress } from '../game/progression';
 
 export type PyodideStatus = 'loading' | 'ready' | 'error';
 
 export interface TopBarProps {
   scenarios: ScenarioInfo[];
   scenarioId: ScenarioId;
+  progress: CampaignProgress;
   onSelectScenario: (id: ScenarioId) => void;
+  onOpenTitle: () => void;
+  onOpenBriefing: () => void;
+  onOpenCodex: () => void;
+  soundMuted: boolean;
+  onToggleSound: () => void;
   paused: boolean;
   speed: SimSpeed;
   onTogglePause: () => void;
@@ -30,18 +42,18 @@ export interface TopBarProps {
   onTogglePaths: () => void;
 }
 
-const SHORT_SCENARIO_LABELS: Record<ScenarioId, string> = {
-  tutorial1: 'Tutorial 1',
-  tutorial2: 'Tutorial 2',
-  sandbox: 'Survival Sandbox',
-};
-
 const SPEED_OPTIONS: SimSpeed[] = [1, 2, 5];
 
 export const TopBar: React.FC<TopBarProps> = ({
   scenarios,
   scenarioId,
+  progress,
   onSelectScenario,
+  onOpenTitle,
+  onOpenBriefing,
+  onOpenCodex,
+  soundMuted,
+  onToggleSound,
   paused,
   speed,
   onTogglePause,
@@ -56,30 +68,68 @@ export const TopBar: React.FC<TopBarProps> = ({
   return (
     <header className="topbar">
       <div className="topbar-left">
-        <div className="brand">
+        <button
+          type="button"
+          className="brand brand-btn"
+          onClick={onOpenTitle}
+          title="Return to Helios-9 Campaign Map"
+        >
           <div className="brand-icon">
             <Cpu size={14} />
           </div>
           <div className="brand-title">
-            ARESCODE <span className="brand-sub">// COLOBOT-INSPIRED</span>
+            HELIOS-9 <span className="brand-sub">// IRON PROTOCOL</span>
           </div>
-        </div>
+        </button>
 
-        <div className="segmented-group" role="tablist" aria-label="Mission Scenario">
-          {scenarios.map((sc) => (
-            <button
-              key={sc.id}
-              type="button"
-              role="tab"
-              aria-selected={scenarioId === sc.id}
-              className={`seg-btn ${scenarioId === sc.id ? 'active' : ''}`}
-              onClick={() => onSelectScenario(sc.id)}
-              title={`${sc.title} — ${sc.subtitle}`}
-            >
-              {SHORT_SCENARIO_LABELS[sc.id] ?? sc.title}
-            </button>
-          ))}
-        </div>
+        <select
+          className="scenario-select"
+          aria-label="Select Chapter or Mode"
+          value={scenarioId}
+          onChange={(e) => onSelectScenario(e.target.value as ScenarioId)}
+        >
+          {scenarios.map((sc) => {
+            const unlocked = isScenarioUnlocked(progress, sc.id);
+            const done = progress.completedScenarios.includes(sc.id);
+            const prefix = done ? '✓ ' : unlocked ? '' : '🔒 ';
+            return (
+              <option key={sc.id} value={sc.id} disabled={!unlocked}>
+                {prefix}
+                {sc.title}
+              </option>
+            );
+          })}
+        </select>
+
+        <button
+          type="button"
+          className="topbar-btn"
+          onClick={onOpenTitle}
+          title="Open Campaign Map"
+        >
+          <Map size={12} />
+          Campaign
+        </button>
+
+        <button
+          type="button"
+          className="topbar-btn"
+          onClick={onOpenBriefing}
+          title="Replay mission briefing"
+        >
+          <Radio size={12} />
+          Briefing
+        </button>
+
+        <button
+          type="button"
+          className="topbar-btn"
+          onClick={onOpenCodex}
+          title="Open Helios-9 Field Codex"
+        >
+          <BookOpen size={12} />
+          Codex
+        </button>
       </div>
 
       <div className="topbar-center">
@@ -113,7 +163,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           title="Reset mission world (keeps your saved Python scripts)"
         >
           <RotateCcw size={12} />
-          Reset Mission
+          Reset
         </button>
 
         <button
@@ -125,16 +175,24 @@ export const TopBar: React.FC<TopBarProps> = ({
           <Route size={12} />
           Paths
         </button>
+
+        <button
+          type="button"
+          className="topbar-btn"
+          onClick={onToggleSound}
+          title={soundMuted ? 'Unmute sound effects' : 'Mute sound effects'}
+          aria-label={soundMuted ? 'Unmute sound effects' : 'Mute sound effects'}
+        >
+          {soundMuted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+        </button>
       </div>
 
       <div className="topbar-right">
-        {scenarioId === 'sandbox' && (
-          <div className="status-pill wave" title="Alien attack wave status">
+        {nextWaveIn !== null && (
+          <div className="status-pill wave" title="Krix swarm wave status">
             <ShieldAlert size={12} />
             <span>Wave {waveNumber}</span>
-            {nextWaveIn !== null && (
-              <span style={{ opacity: 0.8 }}>· {Math.max(0, Math.ceil(nextWaveIn))}s</span>
-            )}
+            <span style={{ opacity: 0.8 }}>· {Math.max(0, Math.ceil(nextWaveIn))}s</span>
           </div>
         )}
 

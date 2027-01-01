@@ -57,7 +57,7 @@ export type EntityType =
 
 export type ScriptStatus = 'idle' | 'running' | 'paused' | 'error' | 'completed';
 
-export type ScenarioId = 'tutorial1' | 'tutorial2' | 'sandbox';
+export type ScenarioId = 'ch1' | 'ch2' | 'ch3' | 'ch4' | 'ch5' | 'endless';
 
 export type SimSpeed = 0 | 1 | 2 | 5;
 
@@ -141,10 +141,17 @@ export interface MissionObjective {
 
 export interface ScenarioInfo {
   id: ScenarioId;
+  chapterNumber?: number;
+  codeName: string;
+  sector: string;
   title: string;
   subtitle: string;
   description: string;
   briefing: string;
+  transmissionFrom: string;
+  epilogue: string;
+  unlockedFeature: string;
+  isEndless?: boolean;
 }
 
 export interface WorldStats {
