@@ -12,6 +12,8 @@ import type {
   TargetInput,
 } from '../types/game';
 import { AST_TRANSPILER_PYTHON } from './astTranspiler';
+import { colonyMemory } from './colonyMemory';
+import { visualStore } from '../renderer/visualStore';
 import {
   getPyodideStatus,
   loadPyodideRuntime,
@@ -59,6 +61,14 @@ interface BotBridge {
   get_energy: () => number;
   get_cargo: () => string | null;
   get_bot_info: () => string;
+  mem_get: (scope: string, key: string) => string;
+  mem_set: (scope: string, key: string, valueJson: string) => void;
+  mem_del: (scope: string, key: string) => void;
+  mem_all: (scope: string) => string;
+  mem_clear: (scope: string) => void;
+  visual_line: (x1: number, y1: number, x2: number, y2: number, color: string, ttl: number) => void;
+  visual_circle: (x: number, y: number, radius: number, color: string, ttl: number) => void;
+  visual_clear: () => void;
 }
 
 type PyRunBotScriptFn = PyProxy &
@@ -449,6 +459,62 @@ export class BotScriptManager {
           angle: state.angle,
           cargo: state.cargo ?? null,
         });
+      },
+
+      mem_get: (scope: string, key: string): string => {
+        if (scope === 'bot') {
+          const botMem = colonyMemory.getBotMemory(botId);
+          return JSON.stringify({ found: key in botMem, value: botMem[key] ?? null });
+        }
+        const all = colonyMemory.getAll();
+        return JSON.stringify({ found: key in all, value: all[key] ?? null });
+      },
+
+      mem_set: (scope: string, key: string, valueJson: string): void => {
+        const parsed = JSON.parse(valueJson) as unknown;
+        if (scope === 'bot') {
+          colonyMemory.setBotMemoryKey(botId, key, parsed);
+        } else {
+          colonyMemory.set(key, parsed);
+        }
+      },
+
+      mem_del: (scope: string, key: string): void => {
+        if (scope === 'bot') {
+          colonyMemory.deleteBotMemoryKey(botId, key);
+        } else {
+          colonyMemory.delete(key);
+        }
+      },
+
+      mem_all: (scope: string): string => {
+        if (scope === 'bot') {
+          return JSON.stringify(colonyMemory.getBotMemory(botId));
+        }
+        return JSON.stringify(colonyMemory.getAll());
+      },
+
+      mem_clear: (scope: string): void => {
+        if (scope === 'bot') {
+          const botMem = colonyMemory.getBotMemory(botId);
+          for (const k of Object.keys(botMem)) {
+            colonyMemory.deleteBotMemoryKey(botId, k);
+          }
+        } else {
+          colonyMemory.clear();
+        }
+      },
+
+      visual_line: (x1: number, y1: number, x2: number, y2: number, color: string, ttl: number) => {
+        visualStore.addLine(botId, x1, y1, x2, y2, color, ttl);
+      },
+
+      visual_circle: (x: number, y: number, radius: number, color: string, ttl: number) => {
+        visualStore.addCircle(botId, x, y, radius, color, ttl);
+      },
+
+      visual_clear: () => {
+        visualStore.clearBot(botId);
       },
     };
   }

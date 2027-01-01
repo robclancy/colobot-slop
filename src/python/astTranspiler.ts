@@ -687,18 +687,113 @@ def _extract_target(target):
     )
 
 
+class Result(GameEnum):
+    """Screeps-inspired return code Enum for all bot actions.
+
+    'Result.OK' is truthy ('bool(Result.OK) == True') while all 'ERR_*' members
+    are falsy, so both 'if grab():' and 'if grab() == Result.ERR_NOT_IN_RANGE:' work!
+    """
+
+    OK = "OK"
+    ERR_NOT_IN_RANGE = "ERR_NOT_IN_RANGE"
+    ERR_NO_ENERGY = "ERR_NO_ENERGY"
+    ERR_CARGO_FULL = "ERR_CARGO_FULL"
+    ERR_CARGO_EMPTY = "ERR_CARGO_EMPTY"
+    ERR_NOT_FOUND = "ERR_NOT_FOUND"
+    ERR_BUSY = "ERR_BUSY"
+    ERR_FAILED = "ERR_FAILED"
+
+    def __bool__(self):
+        return self is Result.OK
+
+
+def _classify_result(ok: bool, message: str = "") -> Result:
+    if ok:
+        return Result.OK
+    m = (message or "").lower()
+    if "energy" in m or "battery" in m or "power" in m:
+        return Result.ERR_NO_ENERGY
+    if "full" in m or "already carrying" in m:
+        return Result.ERR_CARGO_FULL
+    if "empty" in m or "no cargo" in m or "not carrying" in m:
+        return Result.ERR_CARGO_EMPTY
+    if "range" in m or "reach" in m or "near" in m or "close" in m:
+        return Result.ERR_NOT_IN_RANGE
+    if "busy" in m or "smelting" in m or "cooldown" in m:
+        return Result.ERR_BUSY
+    if "no " in m or "not found" in m:
+        return Result.ERR_NOT_FOUND
+    return Result.ERR_FAILED
+
+
+def _sanitize_for_memory(val):
+    if isinstance(val, GameEnum):
+        return val.value
+    if isinstance(val, (list, tuple)):
+        return [_sanitize_for_memory(v) for v in val]
+    if isinstance(val, dict):
+        return {str(k): _sanitize_for_memory(v) for k, v in val.items()}
+    return val
+
+
+class _MemoryProxy:
+    """Screeps-style persistent key-value memory store (shared 'Memory' or per-bot 'memory')."""
+
+    def __init__(self, bridge, scope: str):
+        self._bridge = bridge
+        self._scope = scope
+
+    def __getitem__(self, key):
+        res = json.loads(self._bridge.mem_get(self._scope, str(key)))
+        if not res.get("found"):
+            raise KeyError(key)
+        return res.get("value")
+
+    def __setitem__(self, key, value):
+        self._bridge.mem_set(self._scope, str(key), json.dumps(_sanitize_for_memory(value)))
+
+    def __delitem__(self, key):
+        self._bridge.mem_del(self._scope, str(key))
+
+    def __contains__(self, key):
+        res = json.loads(self._bridge.mem_get(self._scope, str(key)))
+        return bool(res.get("found"))
+
+    def get(self, key, default=None):
+        res = json.loads(self._bridge.mem_get(self._scope, str(key)))
+        return res.get("value") if res.get("found") else default
+
+    def set(self, key, value):
+        self[key] = value
+
+    def delete(self, key):
+        self._bridge.mem_del(self._scope, str(key))
+
+    def all(self) -> dict:
+        return json.loads(self._bridge.mem_all(self._scope))
+
+    def clear(self):
+        self._bridge.mem_clear(self._scope)
+
+    def __repr__(self):
+        return f"Memory({self.all()!r})"
+
+
 def _make_bot_namespace(bridge):
+    Memory = _MemoryProxy(bridge, "colony")
+    memory = _MemoryProxy(bridge, "bot")
+
     async def __tick__(lineno):
         status = await bridge.tick(int(lineno))
         if status == "cancelled":
             raise asyncio.CancelledError()
 
-    async def _run_action(coro_or_promise):
+    async def _run_action(coro_or_promise) -> Result:
         res_json = await coro_or_promise
         res = json.loads(res_json)
         if res.get("cancelled"):
             raise asyncio.CancelledError()
-        return bool(res.get("ok", False))
+        return _classify_result(bool(res.get("ok", False)), str(res.get("message") or ""))
 
     def _bot_info() -> dict:
         raw = bridge.get_bot_info()
@@ -967,12 +1062,42 @@ def _make_bot_namespace(bridge):
         doc = inspect.getdoc(obj) or "No documentation available."
         bridge.log(f"{name}{sig}\\n{doc}")
 
+    def visual_line(start, end, color: str = "#22d3ee", ttl: float = 4.0):
+        """Draw a glowing tactical debug line on the 3D planet surface (Screeps RoomVisual style).
+
+        Args:
+            start: Start BotEntity or (x, y) coordinate tuple.
+            end: End BotEntity or (x, y) coordinate tuple.
+            color: Hex CSS color string (default '#22d3ee').
+            ttl: Lifetime in seconds before auto-fading (default 4.0).
+        """
+        x1, y1, _, _ = _extract_target(start)
+        x2, y2, _, _ = _extract_target(end)
+        bridge.visual_line(x1, y1, x2, y2, str(color), float(ttl))
+
+    def visual_circle(center, radius: float = 1.8, color: str = "#10b981", ttl: float = 4.0):
+        """Draw a glowing tactical ring around a target or (x, y) coordinate on the 3D planet.
+
+        Args:
+            center: Center BotEntity or (x, y) coordinate tuple.
+            radius: Ring radius in meters (default 1.8).
+            color: Hex CSS color string (default '#10b981').
+            ttl: Lifetime in seconds (default 4.0).
+        """
+        cx, cy, _, _ = _extract_target(center)
+        bridge.visual_circle(cx, cy, float(radius), str(color), float(ttl))
+
+    def visual_clear():
+        """Clear all 3D visual debug lines and circles drawn by this bot."""
+        bridge.visual_clear()
+
     return {
         "__builtins__": __builtins__,
         "__maybe_await__": __maybe_await__,
         "__tick__": __tick__,
         # Core Enums & Types
         "GameEnum": GameEnum,
+        "Result": Result,
         "Resources": Resources,
         "Buildings": Buildings,
         "Bots": Bots,
@@ -986,6 +1111,9 @@ def _make_bot_namespace(bridge):
         "East": East,
         "West": West,
         "BotEntity": BotEntity,
+        # Screeps-style Colony & Bot Memory
+        "Memory": Memory,
+        "memory": memory,
         # Standard math/random helpers
         "math": math,
         "random": random,
@@ -1007,6 +1135,10 @@ def _make_bot_namespace(bridge):
         # Combat
         "aim": aim,
         "fire": fire,
+        # Visual Debug Overlays
+        "visual_line": visual_line,
+        "visual_circle": visual_circle,
+        "visual_clear": visual_clear,
         # Utility & State
         "wait": wait,
         "log": log,

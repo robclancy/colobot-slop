@@ -7,6 +7,7 @@ import {
   Code2,
   BookOpen,
   Bot,
+  Database,
 } from 'lucide-react';
 import type {
   BotType,
@@ -19,6 +20,7 @@ import type {
 import { SimulationEngine, SCENARIOS, getScenarioInfo } from './simulation';
 import {
   BotScriptManager,
+  colonyMemory,
   getStarterScript,
   API_DOCS,
   loadSavedScripts,
@@ -35,11 +37,13 @@ import {
 } from './game/progression';
 import { soundEngine } from './audio/soundEngine';
 import { Viewport3D } from './renderer';
+import { visualStore } from './renderer/visualStore';
 import { TopBar, type PyodideStatus } from './components/TopBar';
 import { InspectorOverlay } from './components/InspectorOverlay';
 import { ManualOverrideBar } from './components/ManualOverrideBar';
 import { CodeEditor } from './components/CodeEditor';
 import { ApiReferencePanel } from './components/ApiReferencePanel';
+import { MemoryPanel } from './components/MemoryPanel';
 import { ConsolePanel } from './components/ConsolePanel';
 import { TitleScreen } from './components/TitleScreen';
 import { BriefingModal } from './components/BriefingModal';
@@ -113,7 +117,12 @@ export const App: React.FC = () => {
   );
   const [showPaths, setShowPaths] = useState<boolean>(true);
   const [manualOverrideEnabled, setManualOverrideEnabled] = useState<boolean>(false);
-  const [rightTab, setRightTab] = useState<'code' | 'api'>('code');
+  const [rightTab, setRightTab] = useState<'code' | 'api' | 'memory'>('code');
+  const [memoryData, setMemoryData] = useState<Record<string, unknown>>(() =>
+    colonyMemory.getAll()
+  );
+
+  useEffect(() => colonyMemory.subscribe(setMemoryData), []);
 
   // Track previous snapshot metrics to fire Web Audio SFX and record progression once per event
   const prevMetricsRef = useRef({
@@ -331,6 +340,7 @@ export const App: React.FC = () => {
   const launchScenario = useCallback(
     (nextId: ScenarioId, openBriefingModal: boolean) => {
       scriptManager.stopAll();
+      visualStore.clearAll();
       engine.loadScenario(nextId);
       const fresh = engine.getSnapshot();
       setScenarioId(nextId);
@@ -356,6 +366,7 @@ export const App: React.FC = () => {
 
   const handleResetMission = useCallback(() => {
     scriptManager.stopAll();
+    visualStore.clearAll();
     engine.resetScenario();
     const fresh = engine.getSnapshot();
     setSnapshot(fresh);
@@ -677,7 +688,17 @@ export const App: React.FC = () => {
                   onClick={() => setRightTab('api')}
                 >
                   <BookOpen size={12} />
-                  <span>API Docs</span>
+                  <span>Docs</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightTab === 'memory'}
+                  className={`ide-view-tab ${rightTab === 'memory' ? 'active' : ''}`}
+                  onClick={() => setRightTab('memory')}
+                >
+                  <Database size={12} />
+                  <span>Memory</span>
                 </button>
               </div>
             </div>
@@ -698,8 +719,14 @@ export const App: React.FC = () => {
                   Select or fabricate a bot to edit its Python script.
                 </div>
               )
-            ) : (
+            ) : rightTab === 'api' ? (
               <ApiReferencePanel docs={API_DOCS} onInsertSnippet={handleInsertSnippet} />
+            ) : (
+              <MemoryPanel
+                memoryData={memoryData}
+                activeBotId={activeBotId}
+                onClearMemory={() => colonyMemory.clear()}
+              />
             )}
           </div>
 

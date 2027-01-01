@@ -11,6 +11,8 @@ import type {
 } from '../types/game';
 import { createMartianTerrain } from './terrain';
 import { createCargoMesh, createEntityMesh, disposeObject3D } from './meshFactory';
+import { onKenneyAssetsReady, preloadKenneyAssets } from './assetLoader';
+import { visualStore } from './visualStore';
 
 export interface Viewport3DProps {
   engine: ISimulationEngine;
@@ -657,6 +659,23 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     };
 
     // ------------------------------------------------------------------
+    // Open-Source CC0 Kenney Asset Preload & Screeps Visual Debug Group
+    // ------------------------------------------------------------------
+    const visualOverlayGroup = new THREE.Group();
+    visualOverlayGroup.name = 'VisualOverlayGroup';
+    scene.add(visualOverlayGroup);
+
+    const unsubKenney = onKenneyAssetsReady(() => {
+      // Upgrade all active meshes to loaded CC0 Kenney models
+      for (const rec of entityMap.values()) {
+        entityRoot.remove(rec.group);
+        disposeObject3D(rec.group);
+      }
+      entityMap.clear();
+    });
+    void preloadKenneyAssets();
+
+    // ------------------------------------------------------------------
     // Animation Loop
     // ------------------------------------------------------------------
     let animFrameId = 0;
@@ -681,6 +700,37 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         currentWorldSize = snapshot.worldSize;
         terrainGroup = createMartianTerrain(currentWorldSize);
         scene.add(terrainGroup);
+      }
+
+      // Render Screeps-style 3D visual debug shapes (lines & circles)
+      while (visualOverlayGroup.children.length > 0) {
+        const child = visualOverlayGroup.children[0];
+        visualOverlayGroup.remove(child);
+        disposeObject3D(child);
+      }
+      const activeVisuals = visualStore.getActive();
+      for (const v of activeVisuals) {
+        if (v.kind === 'line') {
+          const pts = [
+            new THREE.Vector3(v.x1, 0.28, -v.y1),
+            new THREE.Vector3(v.x2, 0.28, -v.y2),
+          ];
+          const geo = new THREE.BufferGeometry().setFromPoints(pts);
+          const mat = new THREE.LineBasicMaterial({ color: v.color, transparent: true, opacity: 0.9 });
+          visualOverlayGroup.add(new THREE.Line(geo, mat));
+        } else {
+          const geo = new THREE.RingGeometry(Math.max(0.1, v.radius - 0.12), v.radius, 36);
+          const mat = new THREE.MeshBasicMaterial({
+            color: v.color,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.85,
+          });
+          const ring = new THREE.Mesh(geo, mat);
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.set(v.x, 0.12, -v.y);
+          visualOverlayGroup.add(ring);
+        }
       }
 
       // Sync entities
@@ -782,7 +832,9 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     // Cleanup
     // ------------------------------------------------------------------
     return () => {
+      unsubKenney();
       cancelAnimationFrame(animFrameId);
+      disposeObject3D(visualOverlayGroup);
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);

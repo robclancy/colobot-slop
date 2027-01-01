@@ -2000,3 +2000,27 @@ button:disabled {
     font-size: 11.5px;
   }
 }
+
+/* Screeps-Style Memory Inspector */
+.memory-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.memory-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.memory-json {
+  max-height: 260px;
+  overflow: auto;
+  color: #a5f3fc;
+}

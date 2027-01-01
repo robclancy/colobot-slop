@@ -1,4 +1,5 @@
 export { BotScriptManager } from './BotScriptRunner';
+export { colonyMemory } from './colonyMemory';
 export {
   API_DOCS,
   ENUM_DOCS,

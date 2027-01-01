@@ -622,6 +622,23 @@ export const ENUM_DOCS: EnumDocEntry[] = [
     ],
     example: `ore = radar(Entities.TitaniumOre)`,
   },
+  {
+    name: 'Result',
+    summary: 'Screeps-style action return codes',
+    description:
+      'Every blocking bot command returns a Result Enum. Result.OK is truthy while ERR_* codes are falsy, so both `if grab():` and `if grab() == Result.ERR_NOT_IN_RANGE:` work!',
+    members: [
+      { name: 'OK', description: 'Action succeeded (truthy).', meta: 'Truthy' },
+      { name: 'ERR_NOT_IN_RANGE', description: 'Target is too far away; move closer first.' },
+      { name: 'ERR_NO_ENERGY', description: 'Not enough battery energy.' },
+      { name: 'ERR_CARGO_FULL', description: 'Cargo claw already holds an item.' },
+      { name: 'ERR_CARGO_EMPTY', description: 'Cargo claw is empty.' },
+      { name: 'ERR_NOT_FOUND', description: 'Required resource or building not found.' },
+      { name: 'ERR_BUSY', description: 'Target building or weapon is currently busy.' },
+      { name: 'ERR_FAILED', description: 'Generic action failure.' },
+    ],
+    example: `res = grab()\nif res == Result.ERR_NOT_IN_RANGE:\n    goto(ore)\n    grab()`,
+  },
 ];
 
 export const API_DOCS: ApiDocEntry[] = [
@@ -1010,5 +1027,62 @@ export const API_DOCS: ApiDocEntry[] = [
       },
     ],
     example: `help(Resources)\nhelp(radar)`,
+  },
+  {
+    name: 'visual_line',
+    signature: 'visual_line(start, end, color: str = "#22d3ee", ttl: float = 4.0) -> None',
+    returns: 'None',
+    blocking: false,
+    category: 'Utility',
+    summary: 'Draw a 3D debug line on the planet surface (Screeps RoomVisual style)',
+    description:
+      'Renders a glowing tactical line between two entities or (x, y) coordinates for live AI visualization.',
+    params: [
+      { name: 'start', type: 'BotEntity | tuple[float, float]', description: 'Start point or entity.' },
+      { name: 'end', type: 'BotEntity | tuple[float, float]', description: 'End point or entity.' },
+      { name: 'color', type: 'str', default: '"#22d3ee"', description: 'Hex color string.' },
+      { name: 'ttl', type: 'float', default: '4.0', description: 'Fade-out duration in seconds.' },
+    ],
+    example: `visual_line(get_pos(), ore, "#f59e0b", 3.0)`,
+  },
+  {
+    name: 'visual_circle',
+    signature: 'visual_circle(center, radius: float = 1.8, color: str = "#10b981", ttl: float = 4.0) -> None',
+    returns: 'None',
+    blocking: false,
+    category: 'Utility',
+    summary: 'Draw a 3D tactical debug ring on the planet surface',
+    description:
+      'Renders a glowing ground ring around an entity or coordinate to highlight claimed veins, patrol zones, or targets.',
+    params: [
+      { name: 'center', type: 'BotEntity | tuple[float, float]', description: 'Center point or entity.' },
+      { name: 'radius', type: 'float', default: '1.8', description: 'Ring radius in meters.' },
+      { name: 'color', type: 'str', default: '"#10b981"', description: 'Hex color string.' },
+      { name: 'ttl', type: 'float', default: '4.0', description: 'Fade-out duration in seconds.' },
+    ],
+    example: `visual_circle(ore, 2.0, "#10b981", 5.0)`,
+  },
+  {
+    name: 'visual_clear',
+    signature: 'visual_clear() -> None',
+    returns: 'None',
+    blocking: false,
+    category: 'Utility',
+    summary: 'Clear 3D visual debug shapes drawn by this bot',
+    description: 'Immediately removes all visual lines and circles created by this bot.',
+    params: [],
+    example: `visual_clear()`,
+  },
+  {
+    name: 'Memory',
+    signature: 'Memory["key"] = value  |  memory["key"] = value',
+    returns: 'Any',
+    blocking: false,
+    category: 'Bot State',
+    summary: 'Screeps-style persistent Colony & per-bot Memory',
+    description:
+      'Shared Colony Memory (Memory) lets bots coordinate (e.g. claiming ores or broadcasting Krix alert coordinates). Lowercase memory stores private persistent state for this bot. View live in the Memory tab!',
+    params: [],
+    example: `Memory["alert"] = (enemy.x, enemy.y)\nmemory["trips"] = memory.get("trips", 0) + 1`,
   },
 ];

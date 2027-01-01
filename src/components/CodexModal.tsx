@@ -50,6 +50,24 @@ export const CodexModal: React.FC<CodexModalProps> = ({ progress, onClose }) => 
               </div>
             );
           })}
+
+          <div className="codex-entry">
+            <div className="codex-entry-top">
+              <span className="codex-title">Open-Source 3D Assets &amp; Credits</span>
+              <span className="codex-tag">CC0 1.0 // PUBLIC DOMAIN</span>
+            </div>
+            <div className="codex-body">
+              <p>
+                All 3D models in HELIOS-9: Iron Protocol are open-source, non-AI assets from the{' '}
+                <strong>Kenney Space Kit (1.0)</strong> by Kenney (<code>kenney.nl</code>),
+                licensed under CC0 1.0 Universal Public Domain.
+              </p>
+              <p>
+                Built with open-source software: Three.js (MIT), Pyodide CPython 3.12 (MPL-2.0),
+                CodeMirror 6 (MIT), React (MIT), and Lucide Icons (ISC).
+              </p>
+            </div>
+          </div>
         </div>
       </div>
     </div>

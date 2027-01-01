@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { EntityState, ResourceType } from '../types/game';
+import { cloneKenneyModel, type KenneyModelName } from './assetLoader';
 
 /**
  * Deterministic pseudo-random helper for seeded obstacle variation.
@@ -1256,68 +1257,142 @@ export function createCargoMesh(resourceType: ResourceType): THREE.Object3D {
   return mesh;
 }
 
+function tryBuildKenneyMesh(entity: EntityState): THREE.Group | null {
+  const mapping: Partial<
+    Record<
+      EntityState['type'],
+      {
+        model: KenneyModelName;
+        diameter: number;
+        rotY?: number;
+        tintHex?: number;
+        emissiveHex?: number;
+        emissiveIntensity?: number;
+      }
+    >
+  > = {
+    BaseHub: { model: 'stationLarge', diameter: 4.8 },
+    Converter: { model: 'buildingOpen', diameter: 4.0, tintHex: 0x92400e },
+    PowerStation: { model: 'satelliteDishLarge', diameter: 3.9, tintHex: 0x0ea5e9, emissiveHex: 0x0284c7, emissiveIntensity: 0.18 },
+    BotFactory: { model: 'portal', diameter: 4.6, tintHex: 0x3b82f6 },
+    DefenseTower: { model: 'satelliteDish', diameter: 3.0, tintHex: 0xef4444 },
+    WheeledGrabber: { model: 'robot', diameter: 1.9, rotY: Math.PI / 2, tintHex: 0x38bdf8 },
+    Builder: { model: 'robot', diameter: 2.1, rotY: Math.PI / 2, tintHex: 0xf59e0b },
+    Shooter: { model: 'robot', diameter: 2.1, rotY: Math.PI / 2, tintHex: 0x6366f1 },
+    ScoutDrone: { model: 'spaceCraft1', diameter: 2.1, rotY: -Math.PI / 2, tintHex: 0x22d3ee },
+    WingedGrabber: { model: 'spaceCraft4', diameter: 2.3, rotY: -Math.PI / 2, tintHex: 0x10b981 },
+    AlienAnt: { model: 'alien', diameter: 1.9, rotY: Math.PI / 2, tintHex: 0x991b1b, emissiveHex: 0x7f1d1d, emissiveIntensity: 0.25 },
+    AlienWasp: { model: 'alien', diameter: 1.7, rotY: Math.PI / 2, tintHex: 0xdc2626, emissiveHex: 0xef4444, emissiveIntensity: 0.35 },
+    TitaniumOre: { model: 'rocksOre', diameter: 1.45, tintHex: 0x94a3b8 },
+    EnergyCrystal: { model: 'rocksTallOre', diameter: 1.35, tintHex: 0x10b981, emissiveHex: 0x10b981, emissiveIntensity: 0.45 },
+    PowerCell: { model: 'barrel', diameter: 1.05, tintHex: 0x10b981, emissiveHex: 0x22d3ee, emissiveIntensity: 0.3 },
+    Rock: { model: 'rocks', diameter: Math.max(1.8, entity.radius * 2.1), rotY: entity.angle },
+    Crater: { model: 'craterLarge', diameter: Math.max(3.6, entity.radius * 2.2), rotY: entity.angle },
+  };
+
+  const spec = mapping[entity.type];
+  if (!spec) return null;
+
+  const model = cloneKenneyModel(spec.model, spec.diameter, {
+    rotY: spec.rotY,
+    tintHex: spec.tintHex,
+    emissiveHex: spec.emissiveHex,
+    emissiveIntensity: spec.emissiveIntensity,
+  });
+  if (!model) return null;
+
+  const group = new THREE.Group();
+  group.add(model);
+
+  // Add lightweight functional mounts so held cargo & battery status remain visible on CC0 bots
+  if (entity.category === 'bot') {
+    const cargoArm = new THREE.Group();
+    cargoArm.name = 'cargoArm';
+    cargoArm.position.set(0.95, 0.7, 0);
+    const cargoMount = new THREE.Group();
+    cargoMount.name = 'cargoMount';
+    cargoArm.add(cargoMount);
+    group.add(cargoArm);
+
+    const batteryMat = new THREE.MeshStandardMaterial({
+      color: 0x10b981,
+      emissive: 0x10b981,
+      emissiveIntensity: 0.9,
+      roughness: 0.3,
+    });
+    const batteryGlow = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.45, 0.55), batteryMat);
+    batteryGlow.name = 'batteryGlow';
+    batteryGlow.position.set(-0.75, 0.95, 0);
+    group.add(batteryGlow);
+  }
+
+  return group;
+}
+
 /**
- * Creates the 3D mesh group for any game EntityState, tagging every child
- * with `userData.entityId` for raycasting and configuring shadows.
+ * Creates the 3D mesh group for any game EntityState, preferring open-source
+ * CC0 Kenney Space Kit models (falling back to procedural geometry while loading).
  */
 export function createEntityMesh(entity: EntityState): THREE.Group {
-  let group: THREE.Group;
+  let group: THREE.Group | null = tryBuildKenneyMesh(entity);
 
-  switch (entity.type) {
-    case 'WheeledGrabber':
-      group = buildWheeledGrabber();
-      break;
-    case 'ScoutDrone':
-      group = buildScoutDrone();
-      break;
-    case 'WingedGrabber':
-      group = buildWingedGrabber();
-      break;
-    case 'Builder':
-      group = buildBuilder();
-      break;
-    case 'Shooter':
-      group = buildShooter();
-      break;
-    case 'BaseHub':
-      group = buildBaseHub();
-      break;
-    case 'Converter':
-      group = buildConverter();
-      break;
-    case 'PowerStation':
-      group = buildPowerStation();
-      break;
-    case 'BotFactory':
-      group = buildBotFactory();
-      break;
-    case 'DefenseTower':
-      group = buildDefenseTower();
-      break;
-    case 'TitaniumOre':
-      group = buildTitaniumOre();
-      break;
-    case 'TitaniumCube':
-      group = buildTitaniumCube();
-      break;
-    case 'EnergyCrystal':
-      group = buildEnergyCrystal();
-      break;
-    case 'PowerCell':
-      group = buildPowerCell();
-      break;
-    case 'AlienAnt':
-      group = buildAlienAnt();
-      break;
-    case 'AlienWasp':
-      group = buildAlienWasp();
-      break;
-    case 'Rock':
-      group = buildRock(entity);
-      break;
-    case 'Crater':
-      group = buildCrater(entity);
-      break;
+  if (!group) {
+    switch (entity.type) {
+      case 'WheeledGrabber':
+        group = buildWheeledGrabber();
+        break;
+      case 'ScoutDrone':
+        group = buildScoutDrone();
+        break;
+      case 'WingedGrabber':
+        group = buildWingedGrabber();
+        break;
+      case 'Builder':
+        group = buildBuilder();
+        break;
+      case 'Shooter':
+        group = buildShooter();
+        break;
+      case 'BaseHub':
+        group = buildBaseHub();
+        break;
+      case 'Converter':
+        group = buildConverter();
+        break;
+      case 'PowerStation':
+        group = buildPowerStation();
+        break;
+      case 'BotFactory':
+        group = buildBotFactory();
+        break;
+      case 'DefenseTower':
+        group = buildDefenseTower();
+        break;
+      case 'TitaniumOre':
+        group = buildTitaniumOre();
+        break;
+      case 'TitaniumCube':
+        group = buildTitaniumCube();
+        break;
+      case 'EnergyCrystal':
+        group = buildEnergyCrystal();
+        break;
+      case 'PowerCell':
+        group = buildPowerCell();
+        break;
+      case 'AlienAnt':
+        group = buildAlienAnt();
+        break;
+      case 'AlienWasp':
+        group = buildAlienWasp();
+        break;
+      case 'Rock':
+        group = buildRock(entity);
+        break;
+      case 'Crater':
+        group = buildCrater(entity);
+        break;
+    }
   }
 
   group.name = `Entity_${entity.id}`;
