@@ -41,7 +41,7 @@ export const BriefingModal: React.FC<BriefingModalProps> = ({ scenario, onDeploy
         <div className="story-modal-actions">
           <button type="button" className="title-primary-btn" onClick={onDeploy}>
             <Play size={15} />
-            <span>Deploy Automata</span>
+            <span>Deploy Legion</span>
           </button>
         </div>
       </div>

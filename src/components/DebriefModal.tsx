@@ -66,7 +66,7 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
             ? CAMPAIGN_FINALE.title
             : isVictory
               ? `${scenario.title} Complete`
-              : 'Colony Lost'}
+              : 'Stronghold Fallen'}
         </h2>
 
         <div className="story-modal-body">
@@ -80,8 +80,8 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
             <p className="story-quote">&ldquo;{scenario.epilogue}&rdquo;</p>
           ) : (
             <p className="story-desc">
-              {snapshot.failReason ?? 'Base Hub was destroyed by the Krix swarm.'} Your Python
-              scripts remain safely stored in ARIA-7 memory — refine your strategy and redeploy.
+              {snapshot.failReason ?? 'Your Stronghold fell to the Beast Horde.'} Your Python
+              command scripts remain safely saved — refine your strategy and rally the Legion.
             </p>
           )}
         </div>
@@ -92,15 +92,15 @@ export const DebriefModal: React.FC<DebriefModalProps> = ({
             <span className="debrief-stat-val">{formatTime(snapshot.simTime)}</span>
           </div>
           <div className="debrief-stat">
-            <span className="debrief-stat-label">Cubes Refined</span>
+            <span className="debrief-stat-label">Steel Forged</span>
             <span className="debrief-stat-val">{snapshot.stats.cubesRefined}</span>
           </div>
           <div className="debrief-stat">
-            <span className="debrief-stat-label">Krix Neutralized</span>
+            <span className="debrief-stat-label">Beasts Defeated</span>
             <span className="debrief-stat-val">{snapshot.stats.enemiesKilled}</span>
           </div>
           <div className="debrief-stat">
-            <span className="debrief-stat-label">Recharges</span>
+            <span className="debrief-stat-label">Restocks</span>
             <span className="debrief-stat-val">{snapshot.stats.rechargesDone}</span>
           </div>
         </div>

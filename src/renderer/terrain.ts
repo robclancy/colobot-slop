@@ -99,22 +99,7 @@ export function createMartianTerrain(worldSize: number): THREE.Group {
   groundMesh.receiveShadow = true;
   root.add(groundMesh);
 
-  // Subtle Commander tactical grid inside playable valley
-  const gridDivisions = Math.max(8, Math.round(worldSize / 4));
-  const grid = new THREE.GridHelper(worldSize, gridDivisions, 0x84cc16, 0x365314);
-  grid.position.y = 0.04;
-  if (Array.isArray(grid.material)) {
-    grid.material.forEach((m) => {
-      m.transparent = true;
-      m.opacity = 0.16;
-    });
-  } else {
-    grid.material.transparent = true;
-    grid.material.opacity = 0.16;
-  }
-  root.add(grid);
-
-  // Perimeter forest of pine trees surrounding the playable basin
+  // Perimeter forest of pine trees surrounding the playable valley
   const treeCount = Math.min(72, Math.round(worldSize * 1.1));
   for (let i = 0; i < treeCount; i++) {
     const angle = (i / treeCount) * Math.PI * 2 + seeded(i * 3.1) * 0.12;

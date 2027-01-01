@@ -43,6 +43,35 @@ const FABRICATABLE_BOTS: { type: BotType; label: string }[] = [
   { type: 'Shooter', label: 'Ballista' },
 ];
 
+const ENTITY_DISPLAY_NAME: Record<string, string> = {
+  WheeledGrabber: 'Worker',
+  WingedGrabber: 'Nomad',
+  ScoutDrone: 'Nomad Scout',
+  Builder: 'Engineer',
+  Shooter: 'Wheeled Ballista',
+  BaseHub: 'Stronghold',
+  Converter: 'Armory Forge',
+  PowerStation: 'Garrison & Generator',
+  BotFactory: 'Siege Workshop',
+  DefenseTower: 'Guard Tower',
+  TitaniumOre: 'Gold Ore',
+  TitaniumCube: 'Forged Steel',
+  EnergyCrystal: 'Redstone Vein',
+  PowerCell: 'Redstone Core',
+  AlienAnt: 'Beast Stalker',
+  AlienWasp: 'Beast Predator',
+  Rock: 'Highland Boulder',
+  Crater: 'Ruined Hollow',
+};
+
+const CATEGORY_DISPLAY_NAME: Record<string, string> = {
+  bot: 'LEGION',
+  building: 'STRUCTURE',
+  resource: 'RESOURCE',
+  enemy: 'BEAST HORDE',
+  obstacle: 'TERRAIN',
+};
+
 function getEnergyColor(ratio: number): string {
   if (ratio > 0.5) return '#10b981';
   if (ratio > 0.25) return '#f59e0b';
@@ -182,7 +211,8 @@ export const InspectorOverlay: React.FC<InspectorOverlayProps> = ({
             <div>
               <div className="inspector-name">{selectedEntity.name}</div>
               <div className="inspector-type">
-                {selectedEntity.type} · {selectedEntity.category}
+                {ENTITY_DISPLAY_NAME[selectedEntity.type] ?? selectedEntity.type} ·{' '}
+                {CATEGORY_DISPLAY_NAME[selectedEntity.category] ?? selectedEntity.category}
               </div>
             </div>
             <button
@@ -208,7 +238,7 @@ export const InspectorOverlay: React.FC<InspectorOverlayProps> = ({
             {selectedEntity.maxHp > 0 && (
               <div className="stat-bar-wrap">
                 <div className="telemetry-row">
-                  <span className="telemetry-label">Integrity (HP)</span>
+                  <span className="telemetry-label">Health (HP)</span>
                   <span className="telemetry-value">
                     {Math.round(selectedEntity.hp)} / {Math.round(selectedEntity.maxHp)}
                   </span>
@@ -228,11 +258,11 @@ export const InspectorOverlay: React.FC<InspectorOverlayProps> = ({
               </div>
             )}
 
-            {/* Battery Bar for Bots */}
+            {/* Stamina Bar for Legion Units */}
             {selectedEntity.category === 'bot' && selectedEntity.maxEnergy > 0 && (
               <div className="stat-bar-wrap">
                 <div className="telemetry-row">
-                  <span className="telemetry-label">Battery</span>
+                  <span className="telemetry-label">Stamina</span>
                   <span className="telemetry-value">
                     {Math.round(selectedEntity.energy)} / {Math.round(selectedEntity.maxEnergy)}
                   </span>
@@ -254,14 +284,16 @@ export const InspectorOverlay: React.FC<InspectorOverlayProps> = ({
               </div>
             )}
 
-            {/* Bot-specific telemetry */}
+            {/* Unit-specific telemetry */}
             {selectedEntity.category === 'bot' && (
               <>
                 <div className="telemetry-row">
-                  <span className="telemetry-label">Cargo Slot</span>
+                  <span className="telemetry-label">Carrying</span>
                   <span className="badge badge-cargo">
                     <Package size={11} />
-                    {selectedEntity.cargo ?? 'Empty'}
+                    {selectedEntity.cargo
+                      ? (ENTITY_DISPLAY_NAME[selectedEntity.cargo] ?? selectedEntity.cargo)
+                      : 'Empty'}
                   </span>
                 </div>
 
@@ -296,7 +328,7 @@ export const InspectorOverlay: React.FC<InspectorOverlayProps> = ({
               </>
             )}
 
-            {/* Building progress bar (Converter / BotFactory) */}
+            {/* Building progress bar (Armory / Siege Workshop) */}
             {selectedEntity.category === 'building' &&
               selectedEntity.progress !== undefined &&
               selectedEntity.progress > 0 && (
@@ -304,8 +336,8 @@ export const InspectorOverlay: React.FC<InspectorOverlayProps> = ({
                   <div className="telemetry-row">
                     <span className="telemetry-label">
                       {selectedEntity.processingItem
-                        ? `Processing ${selectedEntity.processingItem}`
-                        : 'Processing'}
+                        ? `Forging ${ENTITY_DISPLAY_NAME[selectedEntity.processingItem] ?? selectedEntity.processingItem}`
+                        : 'Forging'}
                     </span>
                     <span className="telemetry-value">
                       {Math.round(selectedEntity.progress * 100)}%
@@ -323,12 +355,12 @@ export const InspectorOverlay: React.FC<InspectorOverlayProps> = ({
                 </div>
               )}
 
-            {/* BotFactory Fabrication Panel */}
+            {/* Siege Workshop Recruitment Panel */}
             {selectedEntity.type === 'BotFactory' && (
               <div className="factory-panel">
                 <div className="factory-title">
                   <Factory size={12} />
-                  <span>Fabricate Bot (1 Titanium Cube)</span>
+                  <span>Train Unit (1 Forged Steel)</span>
                 </div>
                 <div className="factory-grid">
                   {FABRICATABLE_BOTS.map((bot) => (
