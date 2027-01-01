@@ -115,9 +115,9 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     // Scene, Atmosphere & Lighting
     // ------------------------------------------------------------------
     const scene = new THREE.Scene();
-    const skyColor = new THREE.Color(0x6ea6c9);
+    const skyColor = new THREE.Color(0xc8d8b4);
     scene.background = skyColor;
-    scene.fog = new THREE.FogExp2(0x88ab9a, 0.0052);
+    scene.fog = new THREE.FogExp2(0xc4c49a, 0.0042);
 
     const width = Math.max(container.clientWidth, 1);
     const height = Math.max(container.clientHeight, 1);
@@ -134,7 +134,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = 1.16;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -149,12 +149,12 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     controls.target.set(0, 0, 0);
     controls.update();
 
-    // Sunlit Newerth daylight: crisp sky hemisphere + warm golden afternoon sun
-    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x2f4f24, 1.05);
+    // Sunlit Savage: Newerth golden-hour daylight
+    const hemiLight = new THREE.HemisphereLight(0xfff4d4, 0x4b592c, 1.2);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xfff1cc, 2.05);
-    sunLight.position.set(38, 56, 28);
+    const sunLight = new THREE.DirectionalLight(0xffe4ad, 2.35);
+    sunLight.position.set(38, 52, 28);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = 2048;
     sunLight.shadow.mapSize.height = 2048;
@@ -168,7 +168,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     sunLight.shadow.bias = -0.0005;
     scene.add(sunLight);
 
-    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.45);
+    const fillLight = new THREE.DirectionalLight(0xbcd8ff, 0.52);
     fillLight.position.set(-34, 22, -32);
     scene.add(fillLight);
 

@@ -8,6 +8,7 @@ import {
   BookOpen,
   Bot,
   Database,
+  Zap,
 } from 'lucide-react';
 import type {
   BotType,
@@ -22,6 +23,7 @@ import {
   BotScriptManager,
   colonyMemory,
   getStarterScript,
+  getEndgameScript,
   API_DOCS,
   loadSavedScripts,
   saveScript,
@@ -473,6 +475,28 @@ export const App: React.FC = () => {
     setScripts((prev) => ({ ...prev, [activeBot.id]: starter }));
   }, [activeBot, scenarioId]);
 
+  const handleLoadEndgameSuite = useCallback(() => {
+    if (bots.length === 0) return;
+    const nextScripts: Record<string, string> = {};
+    for (const bot of bots) {
+      const code = getEndgameScript(bot.id, bot.type as BotType);
+      nextScripts[bot.id] = code;
+      saveScript(scenarioId, bot.id, code);
+    }
+    setScripts((prev) => ({ ...prev, ...nextScripts }));
+    if (snapshot.paused) {
+      engine.setPaused(false);
+    }
+    engine.addLog(
+      'system',
+      `⚡ Loaded & launched full Endgame Automation suite across ${bots.length} Legion units!`,
+      'info'
+    );
+    for (const bot of bots) {
+      scriptManager.runScript(bot.id, nextScripts[bot.id]);
+    }
+  }, [bots, scenarioId, snapshot.paused, engine, scriptManager]);
+
   const handleInsertSnippet = useCallback(
     (snippet: string) => {
       if (!activeBotId) return;
@@ -661,6 +685,17 @@ export const App: React.FC = () => {
               >
                 <RotateCcw size={12} />
                 <span>Reset Script</span>
+              </button>
+
+              <button
+                type="button"
+                className="btn-secondary warn"
+                disabled={bots.length === 0 || !pyodideReady}
+                onClick={handleLoadEndgameSuite}
+                title="Load & run full coordinated Endgame Python automation across ALL Legion units"
+              >
+                <Zap size={12} />
+                <span>Endgame Test</span>
               </button>
             </div>
 

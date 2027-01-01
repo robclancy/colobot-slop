@@ -465,6 +465,261 @@ export function getStarterScript(
 `;
 }
 
+/**
+ * Full coordinated Endgame Automation Suite for one-click stress testing of all systems:
+ * Gold mining, Armory steel forging, Redstone harvesting, Garrison restocking,
+ * Engineer base expansion (Guard Towers + missing structures), and Ballista/Nomad defense
+ * with shared Memory coordination and 3D visual overlays.
+ */
+export function getEndgameScript(botId: string, botType: BotType): string {
+  if (botType === 'Builder') {
+    return `# ⚡ ENDGAME AUTOMATION — ${botId} (Master Engineer)
+# Expands the Legion fortress: builds missing Armory/Garrison/Workshop + Guard Towers,
+# then assists with Gold Ore hauling & Steel forging.
+
+def check_stamina():
+    if get_energy() < 32:
+        garrison = radar(Buildings.Garrison)
+        if garrison:
+            visual_line(get_pos(), garrison, "#38bdf8", 3.0)
+            goto(garrison)
+            recharge()
+
+def fetch_material():
+    if get_cargo() is not None:
+        return True
+    steel = radar(Resources.SteelBar, 70)
+    if steel:
+        visual_line(get_pos(), steel, "#f59e0b", 3.0)
+        goto(steel)
+        grab()
+        return True
+    ore = radar(Resources.GoldOre, 75)
+    if ore:
+        visual_line(get_pos(), ore, "#fbbf24", 3.0)
+        goto(ore)
+        grab()
+        return True
+    return False
+
+TOWER_SPOTS = [(12, 10), (-12, 10), (12, -10), (-12, -10)]
+memory["towers_placed"] = 0
+log("Master Engineer online — checking Legion fortress blueprint...")
+
+while True:
+    check_stamina()
+    built = False
+
+    # 1. Ensure core economy buildings exist
+    for btype, spot in [
+        (Buildings.Armory, (6, 4)),
+        (Buildings.Garrison, (-6, 4)),
+        (Buildings.Workshop, (6, -6)),
+    ]:
+        if radar(btype, 90) is None:
+            if fetch_material():
+                visual_circle(spot, 2.2, "#38bdf8", 4.0)
+                goto(spot)
+                drop()
+                res = build(btype)
+                log(f"Built {btype}: {res}")
+                Memory["structures_built"] = Memory.get("structures_built", 0) + 1
+                built = True
+                break
+
+    if built:
+        continue
+
+    # 2. Fortify perimeter with Guard Towers
+    towers = radar_all(Buildings.GuardTower, 90)
+    if len(towers) < 2 and memory["towers_placed"] < len(TOWER_SPOTS):
+        spot = TOWER_SPOTS[memory["towers_placed"]]
+        if fetch_material():
+            visual_circle(spot, 2.5, "#3b82f6", 5.0)
+            log(f"Fortifying perimeter with Guard Tower at {spot}...")
+            goto(spot)
+            drop()
+            res = build(Buildings.GuardTower)
+            log(f"Guard Tower result: {res}")
+            memory["towers_placed"] += 1
+            Memory["structures_built"] = Memory.get("structures_built", 0) + 1
+            continue
+
+    # 3. Once fortress is built, assist with Gold -> Armory smelting
+    if get_cargo() == Resources.GoldOre:
+        armory = radar(Buildings.Armory, 90)
+        if armory:
+            visual_line(get_pos(), armory, "#f59e0b", 3.0)
+            goto(armory)
+            drop()
+            wait(1.5)
+    elif get_cargo() is not None:
+        hub = radar(Buildings.Stronghold, 90)
+        if hub:
+            goto(hub)
+            drop()
+    else:
+        ore = radar(Resources.GoldOre, 85)
+        if ore:
+            visual_line(get_pos(), ore, "#fbbf24", 3.0)
+            goto(ore)
+            grab()
+        else:
+            wait(1.5)
+`;
+  }
+
+  if (botType === 'Shooter') {
+    return `# ⚡ ENDGAME AUTOMATION — ${botId} (Siege Ballista)
+# Autonomous perimeter patrol & Beast Horde defense using shared Memory alerts.
+
+PATROL = [(10, 8), (10, -8), (-10, -8), (-10, 8)]
+wp_idx = 0
+log("Siege Ballista online — perimeter defense active!")
+
+while True:
+    if get_energy() < 30:
+        garrison = radar(Buildings.Garrison, 90)
+        if garrison:
+            visual_line(get_pos(), garrison, "#38bdf8", 3.0)
+            goto(garrison)
+            recharge()
+
+    enemy = radar(Category.Enemy, 85)
+    if enemy:
+        Memory["alert"] = (enemy.x, enemy.y)
+        visual_line(get_pos(), enemy, "#ef4444", 2.0)
+        visual_circle(enemy, 1.8, "#ef4444", 2.0)
+        if enemy.distance > 14:
+            goto((enemy.x, enemy.y))
+        aim(enemy)
+        fire()
+        wait(0.25)
+    else:
+        alert = Memory.get("alert")
+        if alert:
+            goto(alert)
+            Memory["alert"] = None
+        else:
+            target = PATROL[wp_idx % len(PATROL)]
+            wp_idx += 1
+            visual_circle(target, 1.4, "#22c55e", 3.0)
+            goto(target)
+            wait(0.8)
+`;
+  }
+
+  if (botType === 'WingedGrabber' || botType === 'ScoutDrone') {
+    return `# ⚡ ENDGAME AUTOMATION — ${botId} (Redstone Harvester & Scout)
+# Mines glowing Redstone veins, delivers to Garrison/Stronghold, and broadcasts Beast alerts.
+
+def check_stamina():
+    if get_energy() < 32:
+        garrison = radar(Buildings.Garrison, 90)
+        if garrison:
+            visual_line(get_pos(), garrison, "#38bdf8", 3.0)
+            goto(garrison)
+            recharge()
+
+log("Nomad Runner online — harvesting Redstone & scouting perimeter...")
+
+while True:
+    check_stamina()
+
+    # Broadcast any nearby Beast Horde to Ballistas via shared Memory
+    threat = radar(Category.Enemy, 50)
+    if threat:
+        Memory["alert"] = (threat.x, threat.y)
+        visual_circle(threat, 2.2, "#ef4444", 3.0)
+
+    cargo = get_cargo()
+    if cargo == Resources.Redstone:
+        garrison = radar(Buildings.Garrison, 90) or radar(Buildings.Stronghold, 90)
+        if garrison:
+            visual_line(get_pos(), garrison, "#ef4444", 3.5)
+            goto(garrison)
+            drop()
+            Memory["redstone_hauled"] = Memory.get("redstone_hauled", 0) + 1
+            log(f"Delivered Redstone (total: {Memory['redstone_hauled']})")
+            wait(1.0)
+    elif cargo is not None:
+        hub = radar(Buildings.Stronghold, 90)
+        if hub:
+            goto(hub)
+            drop()
+    else:
+        crystal = radar(Resources.Redstone, 90)
+        if crystal:
+            visual_line(get_pos(), crystal, "#ff2a3c", 3.5)
+            visual_circle(crystal, 1.6, "#ff2a3c", 3.5)
+            goto(crystal)
+            grab()
+        else:
+            # Fallback to Gold Ore if Redstone veins are cleared
+            ore = radar(Resources.GoldOre, 90)
+            if ore:
+                goto(ore)
+                grab()
+            else:
+                wait(1.5)
+`;
+  }
+
+  // Default: Worker (WheeledGrabber) — Gold Mining + Armory Forging + Steel Collection
+  return `# ⚡ ENDGAME AUTOMATION — ${botId} (Legion Worker)
+# Full economy loop: Mine Gold Ore -> Smelt at Armory -> Stockpile Forged Steel & auto-restock stamina.
+
+def check_stamina():
+    if get_energy() < 35:
+        garrison = radar(Buildings.Garrison, 90)
+        if garrison:
+            visual_line(get_pos(), garrison, "#38bdf8", 3.0)
+            log(f"Restocking stamina at Garrison ({get_energy():.0f}%)...")
+            goto(garrison)
+            recharge()
+
+log("Legion Worker online — starting Gold & Steel economy loop...")
+
+while True:
+    check_stamina()
+    cargo = get_cargo()
+
+    if cargo == Resources.GoldOre:
+        armory = radar(Buildings.Armory, 90)
+        if armory:
+            visual_line(get_pos(), armory, "#f59e0b", 3.5)
+            goto(armory)
+            drop()
+            Memory["gold_delivered"] = Memory.get("gold_delivered", 0) + 1
+            log(f"Smelting Gold Ore at Armory (batch #{Memory['gold_delivered']})...")
+            wait(3.2)
+            steel = radar(Resources.SteelBar, 12)
+            if steel:
+                goto(steel)
+                grab()
+                Memory["steel_forged"] = Memory.get("steel_forged", 0) + 1
+                log(f"Forged Steel collected! Total: {Memory['steel_forged']}")
+        else:
+            wait(1.5)
+    elif cargo == Resources.SteelBar:
+        workshop = radar(Buildings.Workshop, 90) or radar(Buildings.Stronghold, 90)
+        if workshop:
+            visual_line(get_pos(), workshop, "#fbbf24", 3.0)
+            goto(workshop)
+            drop()
+            wait(0.6)
+    else:
+        ore = radar(Resources.GoldOre, 90)
+        if ore:
+            visual_line(get_pos(), ore, "#fbbf24", 3.5)
+            visual_circle(ore, 1.6, "#fbbf24", 3.5)
+            goto(ore)
+            grab()
+        else:
+            wait(1.5)
+`;
+}
+
 export const ENTITY_FIELDS: EntityFieldDoc[] = [
   { name: 'id', type: 'str', description: 'Unique entity identifier (e.g. "converter-1").' },
   {

@@ -5,6 +5,7 @@ export {
   ENUM_DOCS,
   ENTITY_FIELDS,
   getStarterScript,
+  getEndgameScript,
   type ApiDocEntry,
   type ApiParamDoc,
   type EnumDocEntry,
