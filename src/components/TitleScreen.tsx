@@ -85,21 +85,25 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <button
               type="button"
               className="title-primary-btn"
-              onClick={() => onLaunchMission(nextChapterId)}
+              onClick={() => onLaunchMission('peaceful')}
             >
               <Play size={16} />
-              <span>
-                {completedCount === 0
-                  ? 'Launch Campaign — Ch. 1'
-                  : completedCount >= CAMPAIGN_ORDER.length
-                    ? 'Enter Endless Frontier'
-                    : `Continue — ${nextChapterInfo.title}`}
-              </span>
+              <span>Peaceful Sandbox (No Waves)</span>
             </button>
 
-            <button type="button" className="title-secondary-btn" onClick={onOpenCodex}>
-              <BookOpen size={15} />
-              <span>Field Codex</span>
+            <button
+              type="button"
+              className="title-secondary-btn"
+              onClick={() => onLaunchMission(nextChapterId)}
+            >
+              <Shield size={15} color="#ef4444" />
+              <span>
+                {completedCount === 0
+                  ? 'Campaign — Ch. 1'
+                  : completedCount >= CAMPAIGN_ORDER.length
+                    ? 'Endless Horde Siege'
+                    : `Continue — ${nextChapterInfo.title}`}
+              </span>
             </button>
 
             {endlessScenario && (
@@ -109,9 +113,14 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 onClick={() => onLaunchMission('endless')}
               >
                 <InfinityIcon size={15} color="#f59e0b" />
-                <span>Endless Survival</span>
+                <span>Endless Siege</span>
               </button>
             )}
+
+            <button type="button" className="title-secondary-btn" onClick={onOpenCodex}>
+              <BookOpen size={15} />
+              <span>Codex</span>
+            </button>
           </div>
 
           <div className="title-career-strip">
@@ -122,15 +131,15 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               </span>
             </div>
             <div className="career-stat">
-              <span className="career-label">Cubes Refined</span>
+              <span className="career-label">Steel Forged</span>
               <span className="career-val">{progress.totalCubesRefined}</span>
             </div>
             <div className="career-stat">
-              <span className="career-label">Krix Neutralized</span>
+              <span className="career-label">Beasts Defeated</span>
               <span className="career-val">{progress.totalEnemiesNeutralized}</span>
             </div>
             <div className="career-stat">
-              <span className="career-label">Best Endless Wave</span>
+              <span className="career-label">Best Siege Wave</span>
               <span className="career-val">
                 {progress.highestEndlessWave > 0 ? `Wave ${progress.highestEndlessWave}` : '—'}
               </span>

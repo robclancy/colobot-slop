@@ -4,7 +4,7 @@
 
 import type { ScenarioId } from '../types/game';
 
-const STORAGE_PREFIX = 'helios9_scripts_v3_';
+const STORAGE_PREFIX = 'newerth_scripts_v4_';
 
 function storageKey(scenarioId: ScenarioId): string {
   return `${STORAGE_PREFIX}${scenarioId}`;

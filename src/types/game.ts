@@ -57,7 +57,7 @@ export type EntityType =
 
 export type ScriptStatus = 'idle' | 'running' | 'paused' | 'error' | 'completed';
 
-export type ScenarioId = 'ch1' | 'ch2' | 'ch3' | 'ch4' | 'ch5' | 'endless';
+export type ScenarioId = 'peaceful' | 'ch1' | 'ch2' | 'ch3' | 'ch4' | 'ch5' | 'endless';
 
 export type SimSpeed = 0 | 1 | 2 | 5;
 

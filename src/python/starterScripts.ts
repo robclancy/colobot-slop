@@ -402,33 +402,67 @@ export function getStarterScript(
   botId: string,
   botType: BotType
 ): string {
-  if (scenarioId === 'ch1' && (botId === 'grabber-1' || botType === 'WheeledGrabber')) {
-    return TUTORIAL1_GRABBER;
+  if (scenarioId === 'peaceful') {
+    return `# Peaceful Sandbox — ${botId}
+# Write your own Python battle script! No Beast waves will attack.
+# Enums: Resources.GoldOre, Resources.SteelBar, Resources.Redstone, Resources.RedstoneCore
+#        Buildings.Stronghold, Buildings.Armory, Buildings.Garrison, Buildings.Workshop, Buildings.GuardTower
+# Commands: radar(), goto(), grab(), drop(), recharge(), build(), produce(), wait(), log()
+# Tip: Press Ctrl+Space for autocomplete, or check the Docs & Memory tabs!
+
+`;
   }
 
-  if (scenarioId === 'ch2' && (botId === 'grabber-1' || botType === 'WheeledGrabber')) {
-    return TUTORIAL2_GRABBER;
+  if (scenarioId === 'ch1') {
+    return `# Ch. 1 — Outpost Dawn (${botId})
+# Objective:
+#   1. Find Gold Ore with radar(Resources.GoldOre)
+#   2. Move to it with goto(...) and pick it up with grab()
+#   3. Deliver it to radar(Buildings.Armory) with goto(...) and drop()
+#   4. Wait ~3.5s for smelting, then grab the forged Resources.SteelBar!
+#
+# Write your Python script below:
+
+`;
   }
 
-  if (botType === 'WingedGrabber' || botId.startsWith('wing')) {
-    return WINGED_CRYSTAL_HARVESTER;
+  if (scenarioId === 'ch2') {
+    return `# Ch. 2 — Steam & Stamina (${botId})
+# Objective: Forge 2 Steel Bars while keeping stamina > 0!
+# Hint: Use a while True: loop, check get_energy(), and recharge() at Buildings.Garrison.
+#
+# Write your Python script below:
+
+`;
   }
 
-  if (botId === 'scout-1' || botType === 'ScoutDrone') {
-    return SANDBOX_SCOUT;
+  if (scenarioId === 'ch3') {
+    return `# Ch. 3 — The Redstone Rush (${botId})
+# Objective: Condense 2 Redstone Cores (deliver Resources.Redstone to Buildings.Stronghold)
+#            and forge 2 Steel Bars at Buildings.Armory.
+# Tip: Use Memory["claimed"] to coordinate multiple units!
+#
+# Write your Python script below:
+
+`;
   }
 
-  if (botId === 'builder-1' || botType === 'Builder') {
-    if (scenarioId === 'ch4') return CH4_BUILDER;
-    if (scenarioId === 'ch5') return CH5_BUILDER;
-    return SANDBOX_BUILDER;
+  if (scenarioId === 'ch4' || scenarioId === 'ch5') {
+    return `# ${scenarioId === 'ch4' ? 'Ch. 4 — Siege of the Horde' : 'Ch. 5 — The Battle for Newerth'} (${botId})
+# Combat: radar(Enemies.Any), aim(enemy), fire()
+# Build:  build(Buildings.GuardTower), produce(Bots.Shooter) at Buildings.Workshop
+# Economy: Resources.GoldOre -> Buildings.Armory, Resources.Redstone -> Buildings.Stronghold
+#
+# Write your Python script below:
+
+`;
   }
 
-  if (botId === 'shooter-1' || botType === 'Shooter') {
-    return SANDBOX_SHOOTER;
-  }
+  return `# Endless Horde Siege — ${botId} (${botType})
+# Write your autonomous Legion script below!
+# Open Docs for all typed Enums (Resources, Buildings, Bots, Enemies, Result) & functions.
 
-  return SANDBOX_GRABBER;
+`;
 }
 
 export const ENTITY_FIELDS: EntityFieldDoc[] = [

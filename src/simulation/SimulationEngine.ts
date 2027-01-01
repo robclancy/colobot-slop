@@ -138,6 +138,7 @@ export class SimulationEngine implements ISimulationEngine {
     });
     const missionComplete =
       this.scenarioId !== 'endless' &&
+      this.scenarioId !== 'peaceful' &&
       !this.missionFailed &&
       objectives.length > 0 &&
       objectives.every((o) => o.completed);

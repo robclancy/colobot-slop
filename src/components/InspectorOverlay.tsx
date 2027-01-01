@@ -37,10 +37,10 @@ export interface InspectorOverlayProps {
 }
 
 const FABRICATABLE_BOTS: { type: BotType; label: string }[] = [
-  { type: 'WheeledGrabber', label: 'Wheeled Grabber' },
-  { type: 'WingedGrabber', label: 'Winged Grabber' },
-  { type: 'Builder', label: 'Builder Bot' },
-  { type: 'Shooter', label: 'Shooter Bot' },
+  { type: 'WheeledGrabber', label: 'Worker' },
+  { type: 'WingedGrabber', label: 'Nomad' },
+  { type: 'Builder', label: 'Engineer' },
+  { type: 'Shooter', label: 'Ballista' },
 ];
 
 function getEnergyColor(ratio: number): string {

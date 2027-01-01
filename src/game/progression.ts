@@ -3,7 +3,7 @@ import type { ScenarioId, WorldStats } from '../types/game';
 const PROGRESS_KEY = 'helios9_progress_v1';
 
 export const CAMPAIGN_ORDER: ScenarioId[] = ['ch1', 'ch2', 'ch3', 'ch4', 'ch5'];
-export const ALL_SCENARIOS_ORDER: ScenarioId[] = ['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'endless'];
+export const ALL_SCENARIOS_ORDER: ScenarioId[] = ['peaceful', 'ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'endless'];
 
 export interface CampaignProgress {
   completedScenarios: ScenarioId[];
@@ -55,7 +55,7 @@ export function saveProgress(progress: CampaignProgress): void {
 }
 
 export function isScenarioUnlocked(progress: CampaignProgress, id: ScenarioId): boolean {
-  if (progress.unlockAll || id === 'ch1' || id === 'endless') {
+  if (progress.unlockAll || id === 'peaceful' || id === 'ch1' || id === 'endless') {
     return true;
   }
   const idx = CAMPAIGN_ORDER.indexOf(id);

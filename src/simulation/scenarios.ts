@@ -13,6 +13,21 @@ import type {
 
 export const SCENARIOS: ScenarioInfo[] = [
   {
+    id: 'peaceful',
+    codeName: 'SANDBOX // PEACEFUL FRONTIER',
+    sector: 'Emerald Highlands',
+    title: 'Peaceful Sandbox',
+    subtitle: 'No Beast waves — free-build & code at your own pace',
+    description:
+      'Relaxed open Newerth valley with full Legion buildings (Stronghold, Armory, Garrison, Siege Workshop), rich Gold & Redstone mines, and zero enemy attacks. Write Python scripts, build towers, and experiment without ever dying.',
+    transmissionFrom: 'LEGION COMMAND // FREE-BUILD VALLEY',
+    briefing:
+      'No Beast Horde waves will attack in Peaceful Sandbox. Practice writing Python scripts from scratch using Resources.GoldOre, Resources.Redstone, Buildings.Armory, Buildings.Garrison, and Memory at your own pace.',
+    epilogue: 'Frontier sandbox active.',
+    unlockedFeature: 'No waves, no dying, full Legion buildings, Gold & Redstone veins',
+    isEndless: true,
+  },
+  {
     id: 'ch1',
     chapterNumber: 1,
     codeName: 'OP-01 // OUTPOST DAWN',
@@ -146,11 +161,11 @@ export function createBotEntity(
     BotType,
     { radius: number; maxHp: number; maxEnergy: number; speed: number; isFlying: boolean }
   > = {
-    WheeledGrabber: { radius: 1.0, maxHp: 100, maxEnergy: 100, speed: 6.5, isFlying: false },
-    ScoutDrone: { radius: 0.9, maxHp: 75, maxEnergy: 120, speed: 10.5, isFlying: true },
-    WingedGrabber: { radius: 1.0, maxHp: 85, maxEnergy: 110, speed: 8.5, isFlying: true },
-    Builder: { radius: 1.1, maxHp: 120, maxEnergy: 100, speed: 5.5, isFlying: false },
-    Shooter: { radius: 1.1, maxHp: 130, maxEnergy: 120, speed: 6.2, isFlying: false },
+    WheeledGrabber: { radius: 0.9, maxHp: 100, maxEnergy: 100, speed: 6.5, isFlying: false },
+    ScoutDrone: { radius: 0.85, maxHp: 85, maxEnergy: 120, speed: 9.2, isFlying: false },
+    WingedGrabber: { radius: 0.9, maxHp: 95, maxEnergy: 110, speed: 8.2, isFlying: false },
+    Builder: { radius: 1.0, maxHp: 120, maxEnergy: 100, speed: 5.8, isFlying: false },
+    Shooter: { radius: 1.15, maxHp: 140, maxEnergy: 120, speed: 5.6, isFlying: false },
   };
 
   const spec = specs[type];
@@ -161,14 +176,14 @@ export function createBotEntity(
     name,
     x,
     y,
-    z: spec.isFlying ? 3.2 : 0,
+    z: 0,
     angle: Math.PI / 2,
     radius: spec.radius,
     hp: spec.maxHp,
     maxHp: spec.maxHp,
     energy: spec.maxEnergy,
     maxEnergy: spec.maxEnergy,
-    isFlying: spec.isFlying,
+    isFlying: false,
     speed: spec.speed,
     cargo: null,
     cargoEnergy: 0,
@@ -231,10 +246,10 @@ export function createResourceEntity(
   overrides: Partial<EntityState> = {}
 ): EntityState {
   const labels: Record<ResourceType, string> = {
-    TitaniumOre: 'Titanium Ore',
-    TitaniumCube: 'Titanium Cube',
-    EnergyCrystal: 'Aether Crystal',
-    PowerCell: 'Power Cell',
+    TitaniumOre: 'Gold Ore',
+    TitaniumCube: 'Forged Steel',
+    EnergyCrystal: 'Redstone Vein',
+    PowerCell: 'Redstone Core',
   };
   const hasEnergy = type === 'EnergyCrystal' || type === 'PowerCell';
   return {
@@ -262,24 +277,24 @@ export function createEnemyEntity(
   y: number,
   overrides: Partial<EntityState> = {}
 ): EntityState {
-  const isWasp = type === 'AlienWasp';
+  const isPredator = type === 'AlienWasp';
   return {
     id,
     type,
     category: 'enemy',
-    name: isWasp ? 'Krix Stinger' : 'Krix Swarmer',
+    name: isPredator ? 'Beast Predator' : 'Beast Stalker',
     x,
     y,
-    z: isWasp ? 2.8 : 0,
+    z: 0,
     angle: Math.atan2(-y, -x),
-    radius: isWasp ? 0.85 : 0.95,
-    hp: isWasp ? 55 : 70,
-    maxHp: isWasp ? 55 : 70,
+    radius: isPredator ? 1.05 : 0.9,
+    hp: isPredator ? 85 : 60,
+    maxHp: isPredator ? 85 : 60,
     energy: 100,
     maxEnergy: 100,
-    isFlying: isWasp,
-    speed: isWasp ? 5.8 : 3.8,
-    attackDamage: isWasp ? 10 : 12,
+    isFlying: false,
+    speed: isPredator ? 4.4 : 5.4,
+    attackDamage: isPredator ? 15 : 10,
     attackCooldown: 0,
     targetId: null,
     ...overrides,
@@ -298,7 +313,7 @@ export function createObstacleEntity(
     id,
     type,
     category: 'obstacle',
-    name: type === 'Rock' ? 'Helios Basalt' : 'Impact Crater',
+    name: type === 'Rock' ? 'Mossy Boulder' : 'Stone Hollow',
     x,
     y,
     z: 0,
@@ -319,6 +334,10 @@ export function createObstacleEntity(
 
 export function buildScenarioWorld(id: ScenarioId): ScenarioBuildResult {
   switch (id) {
+    case 'peaceful': {
+      const base = buildEndless();
+      return { ...base, hasWaves: false, firstWaveDelay: 0, waveInterval: 0 };
+    }
     case 'ch1':
       return buildChapter1();
     case 'ch2':
@@ -336,9 +355,9 @@ export function buildScenarioWorld(id: ScenarioId): ScenarioBuildResult {
 
 function buildChapter1(): ScenarioBuildResult {
   const entities: EntityState[] = [
-    createBuildingEntity('base-1', 'BaseHub', 'Base Hub', 0, 0),
-    createBuildingEntity('converter-1', 'Converter', 'Converter-1', 6, 2),
-    createBotEntity('grabber-1', 'WheeledGrabber', 'Grabber-1', 0, -4, {
+    createBuildingEntity('base-1', 'BaseHub', 'Stronghold', 0, 0),
+    createBuildingEntity('converter-1', 'Converter', 'Armory', 6, 2),
+    createBotEntity('grabber-1', 'WheeledGrabber', 'Worker-1', 0, -4, {
       angle: Math.PI / 2,
     }),
 
@@ -364,10 +383,10 @@ function buildChapter1(): ScenarioBuildResult {
 
 function buildChapter2(): ScenarioBuildResult {
   const entities: EntityState[] = [
-    createBuildingEntity('base-1', 'BaseHub', 'Base Hub', 0, 0),
-    createBuildingEntity('power-1', 'PowerStation', 'Power Station', -6, 2),
-    createBuildingEntity('converter-1', 'Converter', 'Converter-1', 6, 2),
-    createBotEntity('grabber-1', 'WheeledGrabber', 'Grabber-1', 0, -4, {
+    createBuildingEntity('base-1', 'BaseHub', 'Stronghold', 0, 0),
+    createBuildingEntity('power-1', 'PowerStation', 'Garrison', -6, 2),
+    createBuildingEntity('converter-1', 'Converter', 'Armory', 6, 2),
+    createBotEntity('grabber-1', 'WheeledGrabber', 'Worker-1', 0, -4, {
       angle: Math.PI / 2,
       energy: 42,
       maxEnergy: 100,
@@ -401,13 +420,13 @@ function buildChapter2(): ScenarioBuildResult {
 
 function buildChapter3(): ScenarioBuildResult {
   const entities: EntityState[] = [
-    createBuildingEntity('base-1', 'BaseHub', 'Base Hub', 0, 0),
-    createBuildingEntity('power-1', 'PowerStation', 'Power Station', -6.5, 2.5),
-    createBuildingEntity('converter-1', 'Converter', 'Converter-1', 6.5, 2.5),
+    createBuildingEntity('base-1', 'BaseHub', 'Stronghold', 0, 0),
+    createBuildingEntity('power-1', 'PowerStation', 'Garrison', -6.5, 2.5),
+    createBuildingEntity('converter-1', 'Converter', 'Armory', 6.5, 2.5),
 
     // Ground & Aerial duo
-    createBotEntity('grabber-1', 'WheeledGrabber', 'Grabber-1', 3, -4.5),
-    createBotEntity('wing-1', 'WingedGrabber', 'Wing-1', -3, -4.5),
+    createBotEntity('grabber-1', 'WheeledGrabber', 'Worker-1', 3, -4.5),
+    createBotEntity('wing-1', 'WingedGrabber', 'Runner-1', -3, -4.5),
 
     // Accessible Titanium Ore on south/east plains
     createResourceEntity('ore-1', 'TitaniumOre', 12, -7),
@@ -444,14 +463,14 @@ function buildChapter3(): ScenarioBuildResult {
 
 function buildChapter4(): ScenarioBuildResult {
   const entities: EntityState[] = [
-    createBuildingEntity('base-1', 'BaseHub', 'Base Hub', 0, 0),
-    createBuildingEntity('power-1', 'PowerStation', 'Power Station', -7, 3),
-    createBuildingEntity('converter-1', 'Converter', 'Converter-1', 7, 3),
-    createBuildingEntity('factory-1', 'BotFactory', 'Bot Factory', 0, 8),
+    createBuildingEntity('base-1', 'BaseHub', 'Stronghold', 0, 0),
+    createBuildingEntity('power-1', 'PowerStation', 'Garrison', -7, 3),
+    createBuildingEntity('converter-1', 'Converter', 'Armory', 7, 3),
+    createBuildingEntity('factory-1', 'BotFactory', 'Siege Workshop', 0, 8),
 
-    createBotEntity('grabber-1', 'WheeledGrabber', 'Grabber-1', 3, -4),
-    createBotEntity('builder-1', 'Builder', 'Builder-1', -5, -3),
-    createBotEntity('shooter-1', 'Shooter', 'Shooter-1', 6, -2),
+    createBotEntity('grabber-1', 'WheeledGrabber', 'Worker-1', 3, -4),
+    createBotEntity('builder-1', 'Builder', 'Engineer-1', -5, -3),
+    createBotEntity('shooter-1', 'Shooter', 'Ballista-1', 6, -2),
 
     // Starter Titanium Cubes near base so player can immediately build/produce
     createResourceEntity('cube-start-1', 'TitaniumCube', -3.5, -6),
@@ -490,17 +509,17 @@ function buildChapter4(): ScenarioBuildResult {
 
 function buildChapter5(): ScenarioBuildResult {
   const entities: EntityState[] = [
-    createBuildingEntity('base-1', 'BaseHub', 'Base Hub', 0, 0),
-    createBuildingEntity('power-1', 'PowerStation', 'Power Station', -7.5, 3),
-    createBuildingEntity('converter-1', 'Converter', 'Converter-1', 7.5, 3),
-    createBuildingEntity('factory-1', 'BotFactory', 'Bot Factory', 0, 8.5),
+    createBuildingEntity('base-1', 'BaseHub', 'Stronghold', 0, 0),
+    createBuildingEntity('power-1', 'PowerStation', 'Garrison', -7.5, 3),
+    createBuildingEntity('converter-1', 'Converter', 'Armory', 7.5, 3),
+    createBuildingEntity('factory-1', 'BotFactory', 'Siege Workshop', 0, 8.5),
 
     // Full 5-bot Valkyrie strike fleet
-    createBotEntity('grabber-1', 'WheeledGrabber', 'Grabber-1', 3.5, -4),
-    createBotEntity('wing-1', 'WingedGrabber', 'Wing-1', -3.5, -4),
-    createBotEntity('builder-1', 'Builder', 'Builder-1', -6.5, -2),
-    createBotEntity('shooter-1', 'Shooter', 'Shooter-1', 6.5, -2),
-    createBotEntity('scout-1', 'ScoutDrone', 'Scout-1', 0, -6.5),
+    createBotEntity('grabber-1', 'WheeledGrabber', 'Worker-1', 3.5, -4),
+    createBotEntity('wing-1', 'WingedGrabber', 'Runner-1', -3.5, -4),
+    createBotEntity('builder-1', 'Builder', 'Engineer-1', -6.5, -2),
+    createBotEntity('shooter-1', 'Shooter', 'Ballista-1', 6.5, -2),
+    createBotEntity('scout-1', 'ScoutDrone', 'Nomad-1', 0, -6.5),
 
     // Starter cubes for immediate defensive expansion
     createResourceEntity('cube-start-1', 'TitaniumCube', -4.5, -6),
@@ -550,16 +569,16 @@ function buildChapter5(): ScenarioBuildResult {
 
 function buildEndless(): ScenarioBuildResult {
   const entities: EntityState[] = [
-    createBuildingEntity('base-1', 'BaseHub', 'Base Hub', 0, 0),
-    createBuildingEntity('power-1', 'PowerStation', 'Power Station', -7, 3),
-    createBuildingEntity('converter-1', 'Converter', 'Converter-1', 7, 3),
-    createBuildingEntity('factory-1', 'BotFactory', 'Bot Factory', 0, 8),
+    createBuildingEntity('base-1', 'BaseHub', 'Stronghold', 0, 0),
+    createBuildingEntity('power-1', 'PowerStation', 'Garrison', -7, 3),
+    createBuildingEntity('converter-1', 'Converter', 'Armory', 7, 3),
+    createBuildingEntity('factory-1', 'BotFactory', 'Siege Workshop', 0, 8),
 
-    createBotEntity('grabber-1', 'WheeledGrabber', 'Grabber-1', 3, -4),
-    createBotEntity('wing-1', 'WingedGrabber', 'Wing-1', -3, -4),
-    createBotEntity('builder-1', 'Builder', 'Builder-1', -6, -2),
-    createBotEntity('shooter-1', 'Shooter', 'Shooter-1', 6, -2),
-    createBotEntity('scout-1', 'ScoutDrone', 'Scout-1', 0, -6.5),
+    createBotEntity('grabber-1', 'WheeledGrabber', 'Worker-1', 3, -4),
+    createBotEntity('wing-1', 'WingedGrabber', 'Runner-1', -3, -4),
+    createBotEntity('builder-1', 'Builder', 'Engineer-1', -6, -2),
+    createBotEntity('shooter-1', 'Shooter', 'Ballista-1', 6, -2),
+    createBotEntity('scout-1', 'ScoutDrone', 'Nomad-1', 0, -6.5),
 
     createResourceEntity('cube-start-1', 'TitaniumCube', -3.5, -6),
 
@@ -616,6 +635,35 @@ export function evaluateObjectives(
   const { stats, entities, cubePickedUp, waveNumber } = ctx;
 
   switch (scenarioId) {
+    case 'peaceful': {
+      return [
+        {
+          id: 'peaceful-gold',
+          description: 'Gold Ore Mined',
+          completed: false,
+          progressText: `${stats.oreCollected}`,
+        },
+        {
+          id: 'peaceful-steel',
+          description: 'Steel Bars Forged',
+          completed: false,
+          progressText: `${stats.cubesRefined}`,
+        },
+        {
+          id: 'peaceful-cores',
+          description: 'Redstone Cores Condensed',
+          completed: false,
+          progressText: `${stats.crystalsCollected}`,
+        },
+        {
+          id: 'peaceful-built',
+          description: 'Structures & Units Built',
+          completed: false,
+          progressText: `${stats.buildingsBuilt + stats.botsBuilt}`,
+        },
+      ];
+    }
+
     case 'ch1': {
       const hasCubeNow = entities.some(
         (e) => e.category === 'bot' && e.cargo === 'TitaniumCube'
@@ -623,19 +671,19 @@ export function evaluateObjectives(
       return [
         {
           id: 'pick-ore',
-          description: 'Pick up Titanium Ore',
+          description: 'Mine Gold Ore',
           completed: stats.oreCollected >= 1,
           progressText: stats.oreCollected >= 1 ? 'Done' : '0/1',
         },
         {
           id: 'refine-cube',
-          description: 'Refine a Titanium Cube at the Converter',
+          description: 'Forge a Steel Bar at the Armory',
           completed: stats.cubesRefined >= 1,
           progressText: `${Math.min(stats.cubesRefined, 1)}/1`,
         },
         {
           id: 'pick-cube',
-          description: 'Secure the refined Titanium Cube',
+          description: 'Recover the forged Steel Bar',
           completed: cubePickedUp || hasCubeNow,
           progressText: cubePickedUp || hasCubeNow ? 'Done' : '0/1',
         },
@@ -646,13 +694,13 @@ export function evaluateObjectives(
       return [
         {
           id: 'recharge-1',
-          description: 'Recharge at Power Station',
+          description: 'Restock stamina at Garrison',
           completed: stats.rechargesDone >= 1,
           progressText: `${Math.min(stats.rechargesDone, 1)}/1`,
         },
         {
           id: 'refine-2',
-          description: 'Refine 2 Titanium Cubes',
+          description: 'Forge 2 Steel Bars at Armory',
           completed: stats.cubesRefined >= 2,
           progressText: `${Math.min(stats.cubesRefined, 2)}/2`,
         },
@@ -669,13 +717,13 @@ export function evaluateObjectives(
       return [
         {
           id: 'forged-cells',
-          description: 'Forge 2 Power Cells (deliver Aether Crystals)',
+          description: 'Condense 2 Redstone Cores (deliver Redstone)',
           completed: stats.crystalsCollected >= 2,
           progressText: `${Math.min(stats.crystalsCollected, 2)}/2`,
         },
         {
           id: 'refine-2',
-          description: 'Refine 2 Titanium Cubes',
+          description: 'Forge 2 Steel Bars at Armory',
           completed: stats.cubesRefined >= 2,
           progressText: `${Math.min(stats.cubesRefined, 2)}/2`,
         },
@@ -687,19 +735,19 @@ export function evaluateObjectives(
       return [
         {
           id: 'build-tower',
-          description: 'Construct a Defense Tower',
+          description: 'Build a Guard Tower',
           completed: towers >= 1,
           progressText: `${Math.min(towers, 1)}/1`,
         },
         {
           id: 'produce-bot',
-          description: 'Fabricate a new Bot at Bot Factory',
+          description: 'Assemble a unit at Siege Workshop',
           completed: stats.botsBuilt >= 1,
           progressText: `${Math.min(stats.botsBuilt, 1)}/1`,
         },
         {
           id: 'repel-krix',
-          description: 'Repel 2 Krix waves (neutralize 6+ Krix)',
+          description: 'Repel 2 Beast Horde raids (defeat 6+ Beasts)',
           completed: stats.enemiesKilled >= 6,
           progressText: `${Math.min(stats.enemiesKilled, 6)}/6`,
         },
@@ -711,19 +759,19 @@ export function evaluateObjectives(
       return [
         {
           id: 'build-2-towers',
-          description: 'Construct 2 Defense Towers',
+          description: 'Build 2 Guard Towers',
           completed: towers >= 2,
           progressText: `${Math.min(towers, 2)}/2`,
         },
         {
           id: 'beacon-cells',
-          description: 'Forge 2 Aether Power Cells for Beacon',
+          description: 'Condense 2 Redstone Cores for Stronghold',
           completed: stats.crystalsCollected >= 2,
           progressText: `${Math.min(stats.crystalsCollected, 2)}/2`,
         },
         {
           id: 'siege-waves',
-          description: 'Survive Krix Siege (neutralize 12+ Krix)',
+          description: 'Survive Beast Siege (defeat 12+ Beasts)',
           completed: stats.enemiesKilled >= 12,
           progressText: `${Math.min(stats.enemiesKilled, 12)}/12`,
         },
@@ -734,19 +782,19 @@ export function evaluateObjectives(
       return [
         {
           id: 'endless-wave',
-          description: `Survive escalating Krix waves (Current: Wave ${waveNumber})`,
+          description: `Survive Beast Horde waves (Current: Wave ${waveNumber})`,
           completed: false,
           progressText: `W${waveNumber}`,
         },
         {
           id: 'endless-kills',
-          description: 'Krix Neutralized',
+          description: 'Beasts Defeated',
           completed: false,
           progressText: `${stats.enemiesKilled}`,
         },
         {
           id: 'endless-cubes',
-          description: 'Titanium Cubes Refined',
+          description: 'Steel Bars Forged',
           completed: false,
           progressText: `${stats.cubesRefined}`,
         },
